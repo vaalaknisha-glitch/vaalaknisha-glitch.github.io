@@ -237,14 +237,14 @@ let online=false;
 const api=(path,opt={})=>fetch(SB+path,{...opt,headers:{apikey:SK,Authorization:'Bearer '+SK,...(typeof opt.body==='string'?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}}).then(async r=>{const j=r.status===204?null:await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.message||String(r.status));return j});
 const pub=q=>SB+'/storage/v1/object/public/windows/'+q;
 const COLS='id,created_at,base_key,img_path,thumb_path,body,name,tg_username,stamp,likes,boost,hidden';
-const FNU=SB+'/functions/v1/bot';let me2={free:false,credits:0},mineIds=new Set();
+const FNU=SB+'/functions/v1/bot';let me2={free:false,credits:0,ok:false},mineIds=new Set();
 async function call(route,body){const r=await fetch(FNU+'/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(body||{}),initData:tg&&tg.initData||''})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||String(r.status));return j}
 const ERR=e=>({dirty:'Давайте без мата, ссылок и телефонов',payment:'Сначала оплатите окно','too many':'Слишком часто. Попробуйте чуть позже',picture:'Картинка не загрузилась, выберите её ещё раз'}[e&&e.message]||'Дом сейчас недоступен, попробуйте позже');
 const TG_LINK='https://t.me/'+BOT+'?startapp';
 const onlyTg=what=>{toast(what+' можно только в Telegram');try{window.open(TG_LINK,'_blank')}catch(e){}};
 const fromRow=r=>{const b=r.base_key&&BASE.find(x=>x.k===r.base_key);if(!b&&!r.img_path)return null;return {id:r.id,k:b?b.k:'',img:b?b.img:pub(r.img_path),th:b?b.th:pub(r.thumb_path||r.img_path),t:r.body,n:r.name,u:r.tg_username||'',l:r.likes,b:r.boost,by:b?b.by:'',lic:b?b.lic:'',st:r.stamp||'',at:Date.parse(r.created_at),c:[],cl:false,mine:mineIds.has(r.id),pending:!!r.hidden}};
 async function sync(){try{const [rows,mine]=await Promise.all([api('/rest/v1/windows?select='+COLS+'&order=id'),inTg?call('me').catch(()=>null):Promise.resolve(null)]);if(!rows)return;
-  if(mine){mineIds=new Set(mine.mine.map(x=>x.id));me2={free:!!mine.free,credits:mine.credits|0}}
+  if(mine){mineIds=new Set(mine.mine.map(x=>x.id));me2={free:!!mine.free,credits:mine.credits|0,ok:true}}
   const keep={};for(const id in wins){if(wins[id].cl)keep[id]=wins[id].c;delete wins[id]}for(const id in liked)delete liked[id];
   [...rows,...(mine?mine.mine.filter(x=>x.hidden):[])].forEach(r=>{const w=fromRow(r);if(!w)return;if(keep[w.id]){w.c=keep[w.id];w.cl=true}wins[w.id]=w});if(mine)mine.liked.forEach(i=>liked[i]=true);
   online=true;if(cur&&!wins[cur])closeView();draw()}catch(e){}}
@@ -650,6 +650,7 @@ function showPay(){mode='form';openView('Ещё одно окно');
 function showForm(){
  if(!inTg)return onlyTg('Зажечь окно');
  if(!online){toast('Дом сейчас недоступен, попробуйте позже');return}
+ if(!me2.ok){call('me').then(m=>{mineIds=new Set(m.mine.map(x=>x.id));me2={free:!!m.free,credits:m.credits|0,ok:true};showForm()}).catch(()=>toast('Дом сейчас недоступен, попробуйте позже'));return}
  if(!me2.free&&!me2.credits&&!(draft&&draft.paid))return showPay();
  if(!draft)draft={img:'',pick:'',t:'',n:myName};mode='form';
  openView('Новое окно');
