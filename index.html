@@ -236,15 +236,22 @@ let dev='';try{dev=localStorage.getItem('sdDev')||'';if(!/^[a-f0-9]{24}$/.test(d
 let online=false;
 const api=(path,opt={})=>fetch(SB+path,{...opt,headers:{apikey:SK,Authorization:'Bearer '+SK,...(typeof opt.body==='string'?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}}).then(async r=>{const j=r.status===204?null:await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.message||String(r.status));return j});
 const pub=q=>SB+'/storage/v1/object/public/windows/'+q;
-const fromRow=r=>{const b=r.base_key&&BASE.find(x=>x.k===r.base_key);if(!b&&!r.img_path)return null;return {id:r.id,k:b?b.k:'',img:b?b.img:pub(r.img_path),th:b?b.th:pub(r.thumb_path||r.img_path),t:r.body,n:r.name,u:r.tg_username||'',l:r.likes,b:r.boost,by:b?b.by:'',lic:b?b.lic:'',st:r.stamp||'',at:Date.parse(r.created_at),c:[],cl:false,mine:r.device_id===dev}};
-async function sync(){try{const [rows,lk]=await Promise.all([api('/rest/v1/windows?select=*&order=id'),api('/rest/v1/likes?select=window_id&device_id=eq.'+dev)]);if(!rows||!rows.length)return;
+const COLS='id,created_at,base_key,img_path,thumb_path,body,name,tg_username,stamp,likes,boost,hidden';
+const FNU=SB+'/functions/v1/bot';let me2={free:false,credits:0},mineIds=new Set();
+async function call(route,body){const r=await fetch(FNU+'/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(body||{}),initData:tg&&tg.initData||''})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||String(r.status));return j}
+const ERR=e=>({dirty:'Давайте без мата, ссылок и телефонов',payment:'Сначала оплатите окно','too many':'Слишком часто. Попробуйте чуть позже',picture:'Картинка не загрузилась, выберите её ещё раз'}[e&&e.message]||'Дом сейчас недоступен, попробуйте позже');
+const TG_LINK='https://t.me/'+BOT+'?startapp';
+const onlyTg=what=>{toast(what+' можно только в Telegram');try{window.open(TG_LINK,'_blank')}catch(e){}};
+const fromRow=r=>{const b=r.base_key&&BASE.find(x=>x.k===r.base_key);if(!b&&!r.img_path)return null;return {id:r.id,k:b?b.k:'',img:b?b.img:pub(r.img_path),th:b?b.th:pub(r.thumb_path||r.img_path),t:r.body,n:r.name,u:r.tg_username||'',l:r.likes,b:r.boost,by:b?b.by:'',lic:b?b.lic:'',st:r.stamp||'',at:Date.parse(r.created_at),c:[],cl:false,mine:mineIds.has(r.id),pending:!!r.hidden}};
+async function sync(){try{const [rows,mine]=await Promise.all([api('/rest/v1/windows?select='+COLS+'&order=id'),inTg?call('me').catch(()=>null):Promise.resolve(null)]);if(!rows)return;
+  if(mine){mineIds=new Set(mine.mine.map(x=>x.id));me2={free:!!mine.free,credits:mine.credits|0}}
   const keep={};for(const id in wins){if(wins[id].cl)keep[id]=wins[id].c;delete wins[id]}for(const id in liked)delete liked[id];
-  rows.forEach(r=>{const w=fromRow(r);if(!w)return;if(keep[w.id]){w.c=keep[w.id];w.cl=true}wins[w.id]=w});(lk||[]).forEach(x=>liked[x.window_id]=true);
+  [...rows,...(mine?mine.mine.filter(x=>x.hidden):[])].forEach(r=>{const w=fromRow(r);if(!w)return;if(keep[w.id]){w.c=keep[w.id];w.cl=true}wins[w.id]=w});if(mine)mine.liked.forEach(i=>liked[i]=true);
   online=true;if(cur&&!wins[cur])closeView();draw()}catch(e){}}
 const FN=SB+'/functions/v1/bot';
 async function buy(kind,wid){
- if(!inTg||!tg.openInvoice){toast('Оплата работает внутри Telegram: откройте дом через @'+BOT);return false}
- let link='';try{const r=await fetch(FN+'/invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,device:dev,window_id:wid||0,initData:tg.initData})});const j=await r.json();link=j.link||''}catch(e){}
+ if(!inTg||!tg.openInvoice){onlyTg('Оплатить');return false}
+ let link='';try{link=(await call('invoice',{kind,window_id:wid||0})).link||''}catch(e){}
  if(!link){toast('Оплата сейчас недоступна, попробуйте позже');return false}
  return new Promise(res=>tg.openInvoice(link,st=>{if(st==='paid'){hap(1);res(true)}else{if(st==='failed')toast('Оплата не прошла');res(false)}}))}
 const toBlob=(src,max,q)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',q)};im.onerror=()=>rej(new Error('image'));im.src=src});
@@ -605,6 +612,7 @@ function showMemory(id,dir,justLiked){
    <span class="stamp">${esc(w.st||'')}</span></div>
   <div class="pad"><div class="who">${ava(w.n)}<div><b>${name}</b><div class="when">${clock(w.at)}</div></div></div>
    <p class="txt">${esc(w.t)}</p>
+   ${w.pending?'<p class="burn">Окно на проверке: другие увидят его после одобрения.</p>':''}
    ${w.mine?`<div class="more"><button id="x1">Этажом выше · ${P_UP} ${ST}</button><button id="x24">В тренд · ${P_TOP} ${ST}</button></div>`:''}
    <div class="act"><button id="share">Поделиться</button><button class="rep" id="rep">Пожаловаться</button><button class="like" id="like" aria-pressed="${on}">Помню <svg viewBox="0 0 16 14"><path d="M8 13.5 1.6 7.3a3.7 3.7 0 0 1 5.2-5.2L8 3.3l1.2-1.2a3.7 3.7 0 0 1 5.2 5.2z"/></svg> <span>${w.l}</span>${justLiked?'<i class="plus">выше ↑</i>':''}</button></div><div id="repBox"></div></div>
   <div class="cms"><div id="cl">${w.c.map(c=>`<div class="cm">${ava(c.n,1)}<p><b>${okU(c.u)?`<a href="https://t.me/${esc(c.u)}" data-tg="${esc(c.u)}">${esc(c.n)}</a>`:esc(c.n)}</b> ${esc(c.t)}<span class="when">${clock(c.at)}</span></p></div>`).join('')}</div>
@@ -612,15 +620,15 @@ function showMemory(id,dir,justLiked){
  if(!justLiked)vw.scrollTop=0;requestAnimationFrame(()=>{const p=vw.querySelector('.post');p&&p.classList.remove('out-l','out-r')});
  {const im=$('phi'),full=new Image();full.onload=()=>{if(cur===id&&im.isConnected)im.src=w.img};full.src=w.img;const ids2=litIds(),i2=ids2.indexOf(id);[ids2[(i2+1)%ids2.length],ids2[(i2-1+ids2.length)%ids2.length]].forEach(n=>{const o=wins[n];if(o){new Image().src=o.th||o.img;new Image().src=o.img}})}
  $('pv').onclick=()=>step(-1);$('nx').onclick=()=>step(1);
- if(online&&!w.cl){w.cl=true;api('/rest/v1/comments?select=name,tg_username,body,created_at&window_id=eq.'+id+'&order=created_at').then(rows=>{w.c=(rows||[]).map(r=>({n:r.name,u:r.tg_username||'',t:r.body,at:Date.parse(r.created_at)}));if(cur===id&&mode==='mem'&&w.c.length){const sc=vw.scrollTop;showMemory(id,0,false);vw.scrollTop=sc}}).catch(()=>{w.cl=false})}
- $('like').onclick=()=>{const was=!!liked[id];liked[id]=!was;w.l=Math.max(0,w.l+(was?-1:1));hap();const sc=vw.scrollTop;showMemory(id,0,!was);vw.scrollTop=sc;
-  if(online)(was?api('/rest/v1/likes?window_id=eq.'+id+'&device_id=eq.'+dev,{method:'DELETE'}):api('/rest/v1/likes',{method:'POST',body:JSON.stringify({window_id:id,device_id:dev})})).catch(()=>{liked[id]=was;w.l=Math.max(0,w.l+(was?1:-1));toast('Нет связи: «Помню» не сохранилось');if(cur===id)showMemory(id,0,false)})};
+ if(online&&!w.cl){w.cl=true;api('/rest/v1/comments?select=name,tg_username,body,created_at&hidden=eq.false&window_id=eq.'+id+'&order=created_at').then(rows=>{w.c=(rows||[]).map(r=>({n:r.name,u:r.tg_username||'',t:r.body,at:Date.parse(r.created_at)}));if(cur===id&&mode==='mem'&&w.c.length){const sc=vw.scrollTop;showMemory(id,0,false);vw.scrollTop=sc}}).catch(()=>{w.cl=false})}
+ $('like').onclick=()=>{if(!inTg)return onlyTg('Отмечать «Помню»');if(!online){toast('Дом сейчас недоступен, попробуйте позже');return}const was=!!liked[id];liked[id]=!was;w.l=Math.max(0,w.l+(was?-1:1));hap();const sc=vw.scrollTop;showMemory(id,0,!was);vw.scrollTop=sc;
+  call('like',{window_id:id,on:!was}).then(j=>{w.l=j.likes|0;if(cur===id){const el=vw.querySelector('#like span');if(el)el.textContent=w.l}}).catch(()=>{liked[id]=was;w.l=Math.max(0,w.l+(was?1:-1));toast('Нет связи: «Помню» не сохранилось');if(cur===id)showMemory(id,0,false)})};
  $('share').onclick=()=>share(id);
  if(inTg)vw.querySelectorAll('[data-tg]').forEach(tl=>tl.onclick=e=>{e.preventDefault();try{tg.openTelegramLink('https://t.me/'+tl.dataset.tg)}catch(_){}});
  if(w.mine){$('x1').onclick=()=>boost(id,0);$('x24').onclick=()=>boost(id,1)}
- $('rep').onclick=()=>{$('repBox').innerHTML=`<div class="reasons">${['Политика или война','Мат и оскорбления','Чужие личные данные','Реклама','Другое'].map(r=>`<button type="button">${r}</button>`).join('')}</div>`;$('repBox').onclick=e=>{if(e.target.closest('button')){$('repBox').innerHTML='';toast('Жалоба принята (в макете никуда не уходит)')}}};
- $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;const bad=clean(t),wait=Math.ceil((20000-(Date.now()-lastC))/1000);if(bad){toast(bad);return}if(wait>0){toast(`Следующий комментарий через ${wait} с`);return}if(t===lastT){toast('Такой комментарий уже есть');return}lastC=Date.now();lastT=t;const c={n:(myName||'Гость').slice(0,24),t,at:Date.now(),u:me&&me.username||''};w.c.push(c);showMemory(id,0,false);vw.scrollTop=vw.scrollHeight;
-  if(online)api('/rest/v1/comments',{method:'POST',body:JSON.stringify({window_id:id,device_id:dev,name:c.n,tg_username:okU(c.u)?c.u:null,body:t})}).catch(err=>{w.c.splice(w.c.indexOf(c),1);toast(/too many/.test(err.message)?'Слишком часто. Подождите минуту':'Комментарий не отправился: нет связи');if(cur===id&&mode==='mem')showMemory(id,0,false)})};
+ $('rep').onclick=()=>{$('repBox').innerHTML=`<div class="reasons">${['Политика или война','Мат и оскорбления','Чужие личные данные','Реклама','Другое'].map(r=>`<button type="button">${r}</button>`).join('')}</div>`;$('repBox').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('repBox').innerHTML='';if(!inTg)return onlyTg('Пожаловаться');call('report',{window_id:id,reason:b.textContent}).then(j=>toast(j.again?'Вы уже жаловались на это окно':'Жалоба отправлена хозяину дома')).catch(()=>toast('Жалоба не ушла: нет связи, попробуйте позже'))}};
+ $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;if(!inTg)return onlyTg('Комментировать');if(!online){toast('Дом сейчас недоступен, попробуйте позже');return}const bad=clean(t),wait=Math.ceil((20000-(Date.now()-lastC))/1000);if(bad){toast(bad);return}if(wait>0){toast(`Следующий комментарий через ${wait} с`);return}if(t===lastT){toast('Такой комментарий уже есть');return}lastC=Date.now();lastT=t;const c={n:(myName||'Гость').slice(0,24),t,at:Date.now(),u:me&&me.username||''};w.c.push(c);showMemory(id,0,false);vw.scrollTop=vw.scrollHeight;
+  call('comment',{window_id:id,body:t,name:c.n}).catch(err=>{w.c.splice(w.c.indexOf(c),1);toast(ERR(err));if(cur===id&&mode==='mem')showMemory(id,0,false)})};
 }
 function boost(id,top){if(online){buy(top?'top':'up',id).then(ok=>{if(!ok)return;toast(top?'Окно уходит в тренд':'Окно поднимается');setTimeout(()=>sync().then(()=>{if(cur===id)showMemory(id)}),2500)});return}const w=wins[id],o=ranked(),r=o.indexOf(w),t=o[top?0:Math.max(0,r-L.cols)];if(t===w){toast('Это окно уже на самом верху');return}w.b=(w.b||0)+score(t)-score(w)+1;save();hap(1);showMemory(id);scr.scrollTop=0;toast(`Окно поднялось. В макете ${top?P_TOP:P_UP} ₽ не списаны`)}
 function share(id){const w=wins[id],text=['Смотри, какое окно горит в «Старом доме»','Помнишь такое?','Нашёл окно прямо из детства','Вот были времена','Зайди во двор, тут всё как раньше','Это же прям про нас'][Math.floor(Math.random()*6)];
@@ -640,7 +648,9 @@ function showPay(){mode='form';openView('Ещё одно окно');
   <p class="hint">${online?'Оплата проходит внутри Telegram. Звёзды можно купить там же, в настройках.':'Сейчас нет связи с домом, оплата недоступна.'}</p></div></article>`;
  $('buy').onclick=async e=>{if(!online){toast('Нет связи с домом');return}const b=e.currentTarget;b.disabled=true;const ok=await buy('win');b.disabled=false;if(ok){draft={img:'',pick:'',t:'',n:myName,paid:true};showForm();toast('Оплачено. Зажигайте окно')}}}
 function showForm(){
- if((freeDay||Object.values(wins).some(w=>w.mine))&&!(draft&&draft.paid))return showPay();
+ if(!inTg)return onlyTg('Зажечь окно');
+ if(!online){toast('Дом сейчас недоступен, попробуйте позже');return}
+ if(!me2.free&&!me2.credits&&!(draft&&draft.paid))return showPay();
  if(!draft)draft={img:'',pick:'',t:'',n:myName};mode='form';
  openView('Новое окно');
  vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Зажечь окно навсегда</h2><p class="hint">${draft.paid?'Оплачено.':'Первое окно бесплатно.'} Новое окно появляется внизу. Чем больше «Помню», тем выше оно поднимается.</p>
@@ -659,14 +669,15 @@ function showForm(){
  $('nf').onsubmit=e=>{e.preventDefault();keep();const t=draft.t.trim();if(!t)return;if(!draft.img){toast('Добавьте фото или выберите готовую картинку');return}
   const bad=clean(t)||clean(draft.n);if(bad){toast(bad);return}
   myName=(draft.n.trim()||'Без подписи').slice(0,24);const d=new Date(),st=`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`,btn=e.target.querySelector('button'),dr=draft;
-  const local=()=>{const id=Date.now();if(!dr.paid)freeDay='1';wins[id]={id,k:dr.pick,th:dr.pick?'th/'+dr.pick+'.jpg':'',img:dr.img,t,n:myName,u:me&&me.username||'',l:0,by:dr.by||'',lic:dr.lic||'',st,at:id,c:[],cl:true,mine:true};return id};
-  const done=id=>{draft=null;save();hap(1);showMemory(id);scr.scrollTop=scr.scrollHeight;toast('Окно ваше навсегда')};
-  if(!online)return done(local());
+  const done=w=>{draft=null;save();hap(1);wins[w.id]=w;mineIds.add(w.id);me2.free=false;if(dr.paid&&me2.credits)me2.credits--;draw();showMemory(w.id);scr.scrollTop=scr.scrollHeight;toast(w.pending?'Окно отправлено на проверку. Другие увидят его после одобрения':'Окно ваше навсегда')};
   btn.disabled=true;btn.textContent='Зажигаем…';
-  (async()=>{const row={device_id:dev,body:t,name:myName,tg_username:okU(me&&me.username)?me.username:null,stamp:st};
-   if(dr.pick)row.base_key=dr.pick;else{const base=dev+'/'+Date.now(),th=await toBlob(dr.img,280,.72),full=dr.gif||await toBlob(dr.img,900,.8),ext=dr.gif?'gif':'jpg';await up(base+'.'+ext,full);await up(base+'_t.jpg',th);row.img_path=base+'.'+ext;row.thumb_path=base+'_t.jpg'}
-   let r;for(let i=0;;i++){try{r=await api('/rest/v1/windows',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});break}catch(err){if(!/payment required/.test(err.message)||i>=5)throw err;await new Promise(z=>setTimeout(z,1500))}}const w=fromRow(r[0]);w.cl=true;wins[w.id]=w;done(w.id)})()
-   .catch(err=>{btn.disabled=false;btn.textContent='Зажечь окно';toast(/payment required/.test(err.message)?'Сначала оплатите окно':/too many/.test(err.message)?'Слишком много окон за час. Попробуйте позже':'Не получилось зажечь окно: нет связи с домом')})};
+  (async()=>{const row={body:t,name:myName,stamp:st};
+   if(dr.pick)row.base_key=dr.pick;else{const u=await call('upload',{gif:!!dr.gif}),th=await toBlob(dr.img,280,.72),full=dr.gif||await toBlob(dr.img,900,.8);
+    for(const [url,blob] of [[u.full,full],[u.thumb,th]]){const r=await fetch(url,{method:'PUT',headers:{'Content-Type':blob.type||'image/jpeg'},body:blob});if(!r.ok)throw new Error('picture')}
+    row.img_path=u.img_path;row.thumb_path=u.thumb_path}
+   let j;for(let i=0;;i++){try{j=await call('window',row);break}catch(err){if(err.message!=='payment'||!dr.paid||i>=5)throw err;await new Promise(z=>setTimeout(z,1500))}}
+   const w=fromRow(j.window);w.mine=true;w.cl=true;done(w)})()
+   .catch(err=>{btn.disabled=false;btn.textContent='Зажечь окно';toast(ERR(err))})};
 }
 
 // ---- player ----
@@ -703,7 +714,7 @@ $('about').onclick=showAbout;
 
 
 // ---- Telegram shell ----
-$('take').onclick=()=>showForm();
+$('take').onclick=()=>showForm();if(!inTg)$('take').textContent='Зажечь окно в Telegram';
 if(tg){try{tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#0b0d16');tg.setBackgroundColor&&tg.setBackgroundColor('#0b0d16');tg.setBottomBarColor&&tg.setBottomBarColor('#0b0d16');tg.disableVerticalSwipes&&tg.disableVerticalSwipes();
  tg.BackButton.onClick(closeView);
  if(inTg){$('dock').hidden=true;tg.MainButton.setParams({text:'Зажечь своё окно',color:'#f0a44a',text_color:'#1d1203'});tg.MainButton.onClick(()=>showForm());tg.MainButton.show();
