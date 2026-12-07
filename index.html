@@ -136,8 +136,10 @@ a{color:var(--link);text-decoration:none}
 .strip button[aria-pressed=true]{border-color:var(--lamp)}
 .strip img{display:block;width:100%;height:100%;object-fit:cover;filter:sepia(.3) saturate(.78)}
 .nf label{display:block;color:var(--dim);font-size:13px;margin-bottom:8px}
-.nf textarea,.nf input[type=text]{display:block;width:100%;margin-top:3px;border:1px solid var(--line);border-radius:4px;background:#0d0f17;padding:8px 10px;font-size:15px;color:var(--ink)}
+.nf textarea,.nf input[type=text],.nf select{display:block;width:100%;margin-top:3px;border:1px solid var(--line);border-radius:4px;background:#0d0f17;padding:8px 10px;font-size:15px;color:var(--ink)}
 .nf textarea{min-height:84px;resize:none}
+.nf select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px;background-repeat:no-repeat}
+.nf select:invalid{color:var(--dim)}
 .opts{display:grid;gap:8px;margin-bottom:10px}
 .opts button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--card-2);text-align:left}
 .opts b{color:var(--lamp);white-space:nowrap}
@@ -651,24 +653,25 @@ function showForm(){
  if(!online){toast('Дом сейчас недоступен, попробуйте позже');return}
  if(!me2.ok){call('me').then(m=>{mineIds=new Set(m.mine.map(x=>x.id));me2={free:!!m.free,credits:m.credits|0,ok:true};showForm()}).catch(()=>toast('Дом сейчас недоступен, попробуйте позже'));return}
  if(!me2.free&&!me2.credits&&!(draft&&draft.paid))return showPay();
- if(!draft)draft={img:'',pick:'',t:'',n:myName};mode='form';
+ if(!draft)draft={img:'',pick:'',t:'',n:myName,y:''};mode='form';
  openView('Новое окно');
  vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Зажечь окно навсегда</h2><p class="hint">${draft.paid?'Оплачено.':'Первое окно бесплатно.'} Новое окно появляется внизу. Чем больше «Помню», тем выше оно поднимается.</p>
   <label class="drop" id="drop">${draft.img?`<img src="${esc(draft.img)}" alt="">`:'<span>Прикрепить фото или гифку</span>'}<input type="file" id="file" accept="image/*" aria-label="Фото или гифка"></label>
   <div class="strip" id="strip" aria-label="Готовые картинки">${BASE.map(b=>`<button type="button" data-k="${b.k}" aria-pressed="${draft.pick===b.k}" aria-label="Готовая картинка"><img src="${b.th}" alt="" loading="lazy"></button>`).join('')}</div>
   <form id="nf"><label for="nt">Что вспомнилось?<textarea id="nt" maxlength="280" required placeholder="В 2014-м после школы шли к Серёге играть в контру…">${esc(draft.t)}</textarea></label>
+   <label for="ny">Какой это год?<select id="ny" required><option value="" disabled ${draft.y?'':'selected'}>Выберите год</option>${Array.from({length:40},(_,i)=>2019-i).map(y=>`<option${+draft.y===y?' selected':''}>${y}</option>`).join('')}</select></label>
    <label for="nn">Как подписать<input type="text" id="nn" maxlength="24" autocomplete="off" placeholder="Саня" value="${esc(draft.n)}"></label>
    <button class="vk wide amber">Зажечь окно</button></form></div></article>`;
  vw.scrollTop=0;
- const keep=()=>{draft.t=$('nt').value;draft.n=$('nn').value};
+ const keep=()=>{draft.t=$('nt').value;draft.n=$('nn').value;draft.y=$('ny').value};
  $('strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;keep();const k=BASE.find(x=>x.k===b.dataset.k);draft.pick=k.k;draft.img=k.img;draft.by=k.by;draft.lic=k.lic;const sc=vw.scrollTop;showForm();vw.scrollTop=sc};
  $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;keep();if(f.size>30*1048576){toast('Файл больше 30 МБ. Выберите поменьше');return}
   draft.gif=f.type==='image/gif'&&f.size<=400*1024?f:null;if(f.type==='image/gif'&&!draft.gif)toast('Гифка больше 400 КБ, возьму первый кадр');
   const rd=new FileReader();rd.onload=()=>{const fin=src=>{draft.img=src;draft.pick='';draft.by='';showForm()};if(draft.gif)return fin(rd.result);
    const im=new Image();im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);fin(c.toDataURL('image/jpeg',.78))};im.onerror=()=>toast(ERR({message:'image'}));im.src=rd.result};rd.onerror=()=>toast(ERR({message:'image'}));rd.readAsDataURL(f)};
- $('nf').onsubmit=e=>{e.preventDefault();keep();const t=draft.t.trim();if(!t)return;if(!draft.img){toast('Добавьте фото или выберите готовую картинку');return}
+ $('nf').onsubmit=e=>{e.preventDefault();keep();const t=draft.t.trim();if(!t)return;if(!draft.img){toast('Добавьте фото или выберите готовую картинку');return}if(!/^(198[0-9]|199[0-9]|200[0-9]|201[0-9])$/.test(draft.y)){toast('Выберите, какой это год');return}
   const bad=clean(t)||clean(draft.n);if(bad){toast(bad);return}
-  myName=(draft.n.trim()||'Без подписи').slice(0,24);const d=new Date(),st=`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`,btn=e.target.querySelector('button'),dr=draft;
+  myName=(draft.n.trim()||'Без подписи').slice(0,24);const st=`${p2(1+Math.floor(Math.random()*28))}.${p2(1+Math.floor(Math.random()*12))}.${draft.y}`,btn=e.target.querySelector('button'),dr=draft;
   const done=w=>{draft=null;save();hap(1);wins[w.id]=w;mineIds.add(w.id);me2.free=false;if(dr.paid&&me2.credits)me2.credits--;draw();showMemory(w.id);scr.scrollTop=scr.scrollHeight;toast(w.pending?'Окно отправлено на проверку. Другие увидят его после одобрения':'Окно ваше навсегда')};
   btn.disabled=true;btn.textContent='Зажигаем…';
   (async()=>{const row={body:t,name:myName,stamp:st};
