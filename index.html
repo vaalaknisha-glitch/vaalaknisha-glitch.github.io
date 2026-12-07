@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://wctphonyggzehppktqlm.supabase.co; media-src 'self'; connect-src 'self' https://wctphonyggzehppktqlm.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Старый дом</title>
 <meta property="og:title" content="Старый дом">
@@ -223,14 +223,29 @@ const wins={};
 BASE.forEach((b,i)=>{const id=SLOTS[i];wins[id]={...b,id,st:stampOf(id),at:now0-(4+Math.floor(rnd(id+9)*50))*60e3,
   c:[0,1,2].slice(0,1+Math.floor(rnd(id+3)*3)).map(j=>{const t=TALK[(Math.floor(rnd(id*7)*TALK.length)+j*3)%TALK.length];return{n:t[0],t:t[1],at:now0-Math.floor(rnd(id+j)*40)*60e3}})}});
 const liked={};let myName='',freeDay='',sndOn=true,vol=12,seenIntro=false;
-try{const st=JSON.parse(localStorage.getItem('staryDom6')||'{}');Object.assign(liked,st.liked);myName=st.name||'';freeDay=st.usedFree?'1':'';if(st.snd===false)sndOn=false;if(typeof st.vol==='number')vol=st.vol;seenIntro=!!st.intro;(st.mine||[]).forEach(m=>{wins[m.id]=m})}catch(e){}
-const save=()=>{try{localStorage.setItem('staryDom6',JSON.stringify({liked,name:myName,usedFree:!!freeDay,snd:sndOn,vol,intro:seenIntro,mine:Object.values(wins).filter(w=>w.mine&&(w.img||'').length<350000)}))}catch(e){}};
+try{const st=JSON.parse(localStorage.getItem('staryDom7')||'{}');myName=st.name||'';if(st.snd===false)sndOn=false;if(typeof st.vol==='number')vol=st.vol;seenIntro=!!st.intro}catch(e){}
+const save=()=>{try{localStorage.setItem('staryDom7',JSON.stringify({name:myName,snd:sndOn,vol,intro:seenIntro}))}catch(e){}};
 const me=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||null;if(me)myName=me.first_name||myName;
-const score=w=>w.l+(liked[w.id]?1:0)+(w.b||0);
+const score=w=>w.l+(w.b||0);
+const okU=u=>/^[A-Za-z0-9_]{3,32}$/.test(u||'');
+// ---- shared database: windows, likes and comments are the same for everyone ----
+const SB='https://wctphonyggzehppktqlm.supabase.co',SK='sb_publishable_cZ04f0zXxV6Z5cmXScryyw_qaPla-Q6';
+let dev='';try{dev=localStorage.getItem('sdDev')||'';if(!/^[a-f0-9]{24}$/.test(dev)){dev=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('sdDev',dev)}}catch(e){dev='0000'+Math.random().toString(16).slice(2,10)+Date.now().toString(16)}
+let online=false;
+const api=(path,opt={})=>fetch(SB+path,{...opt,headers:{apikey:SK,Authorization:'Bearer '+SK,...(typeof opt.body==='string'?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}}).then(async r=>{const j=r.status===204?null:await r.json().catch(()=>null);if(!r.ok)throw new Error(j&&j.message||String(r.status));return j});
+const pub=q=>SB+'/storage/v1/object/public/windows/'+q;
+const fromRow=r=>{const b=r.base_key&&BASE.find(x=>x.k===r.base_key);if(!b&&!r.img_path)return null;return {id:r.id,k:b?b.k:'',img:b?b.img:pub(r.img_path),th:b?b.th:pub(r.thumb_path||r.img_path),t:r.body,n:r.name,u:r.tg_username||'',l:r.likes,b:r.boost,by:b?b.by:'',lic:b?b.lic:'',st:r.stamp||'',at:Date.parse(r.created_at),c:[],cl:false,mine:r.device_id===dev}};
+async function sync(){try{const [rows,lk]=await Promise.all([api('/rest/v1/windows?select=*&order=id'),api('/rest/v1/likes?select=window_id&device_id=eq.'+dev)]);if(!rows||!rows.length)return;
+  const keep={};for(const id in wins){if(wins[id].cl)keep[id]=wins[id].c;delete wins[id]}for(const id in liked)delete liked[id];
+  rows.forEach(r=>{const w=fromRow(r);if(!w)return;if(keep[w.id]){w.c=keep[w.id];w.cl=true}wins[w.id]=w});(lk||[]).forEach(x=>liked[x.window_id]=true);
+  online=true;if(cur&&!wins[cur])closeView();draw()}catch(e){}}
+const toBlob=(src,max,q)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',q)};im.onerror=()=>rej(new Error('image'));im.src=src});
+const up=(path,blob)=>fetch(SB+'/storage/v1/object/windows/'+path,{method:'POST',headers:{apikey:SK,Authorization:'Bearer '+SK,'Content-Type':blob.type||'image/jpeg'},body:blob}).then(r=>{if(!r.ok)throw new Error('upload '+r.status)});
 const ranked=()=>Object.values(wins).sort((x,y)=>score(y)-score(x)||x.at-y.at);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const plural=(n,a,b,c)=>{const d=n%10,h=n%100;return d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c};
-const clock=t=>{const d=new Date(t);return 'сегодня в '+p2(d.getHours())+':'+p2(d.getMinutes())};
+const MON=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+const clock=t=>{const d=new Date(t),n=new Date(),hm=p2(d.getHours())+':'+p2(d.getMinutes());return d.toDateString()===n.toDateString()?'сегодня в '+hm:d.getDate()+' '+MON[d.getMonth()]+(d.getFullYear()!==n.getFullYear()?' '+d.getFullYear():'')+' в '+hm};
 const left=ms=>{const s=Math.max(0,Math.floor(ms/1000)),m=Math.floor(s/60);return (m>=60?Math.floor(m/60)+':'+p2(m%60):m)+':'+p2(s%60)};
 const hue=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return `hsl(${h} 34% 46%)`};
 const ava=(n,s)=>`<span class="ava${s?' s':''}" style="background:${hue(n)}">${esc(n.trim()[0]||'?').toUpperCase()}</span>`;
@@ -249,7 +264,7 @@ $('grain').style.backgroundImage=`url(${noise.toDataURL()})`;
 let rects=[],sel=0,L={};
 const rr=(c,x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fill()};
 function lay(){const W=scr.clientWidth||360,VH=$('sw').clientHeight||640,wide=W>=700,cols=wide?8:4,order=ranked(),total=Math.max(MINSLOTS,Math.ceil((order.length+4)/cols)*cols),rows=total/cols,dk=wide?.4:.28;
- const pw=wide?Math.min(W*.9/(cols+dk),Math.max(84,(VH-12)/(rows*.9+3.6))):(W-6)/(cols+dk),hw=pw*cols,dpt=pw*dk,hx=wide?(W-hw-dpt)/2:6,fh=pw*.9,roof=12,base=fh*1.25,grd=Math.max(64,pw*.7);
+ const pw=wide?Math.min(W*.9/(cols+dk),Math.max(84,(VH-12)/(rows*.9+3.6))):(W-6)/(cols+dk),hw=pw*cols,dpt=pw*dk,hx=wide?(W-hw-dpt)/2:6,fh=pw*.9,roof=Math.max(13,pw*.18),base=fh*1.25,grd=Math.max(64,pw*.7);
  let sky=Math.max(150,fh*1.9);const rest=roof+rows*fh+base+grd;if(sky+rest<VH)sky=VH-rest;const h0=sky+roof+rows*fh+base;
  return L={order,W,VH,wide,cols,rows,hx,hw,pw,dpt,fh,sky,roof,base,grd,H:h0+grd,ww:pw*.8,wh:pw*.6,k:pw/90,gy:h0,by:h0-base,top:sky+roof,yh:base+grd,scrolls:h0+grd>VH+2,pin:VH>=480}}
 // the yard strip rises as you scroll past the sign; on short screens it waits at the very bottom
@@ -269,6 +284,13 @@ function pot(x,yb,sz,fl){g.fillStyle='#7a4a32';g.beginPath();g.moveTo(x-sz*.24,y
 function sillCat(x,yb,sz){g.fillStyle='#07080c';g.beginPath();g.ellipse(x,yb-sz*.3,sz*.3,sz*.32,0,0,7);g.fill();g.beginPath();g.arc(x+sz*.1,yb-sz*.72,sz*.2,0,7);g.fill();g.beginPath();g.moveTo(x-sz*.08,yb-sz*.84);g.lineTo(x-sz*.02,yb-sz*1.06);g.lineTo(x+sz*.1,yb-sz*.88);g.lineTo(x+sz*.22,yb-sz*1.06);g.lineTo(x+sz*.28,yb-sz*.82);g.fill();
  g.strokeStyle='#07080c';g.lineWidth=sz*.09;g.lineCap='round';g.beginPath();g.moveTo(x-sz*.26,yb-sz*.1);g.quadraticCurveTo(x-sz*.6,yb-sz*.1,x-sz*.5,yb-sz*.5);g.stroke();g.lineCap='butt';g.fillStyle='#e8d36a';g.fillRect(x+sz*.02,yb-sz*.76,sz*.06,sz*.05);g.fillRect(x+sz*.15,yb-sz*.76,sz*.06,sz*.05)}
 const hv=(n,m)=>((((n+11)*2654435761)>>>0)>>>9)%m;
+function sash(id,x,y,w,h,k,col,lit){const t=hv(id*3+1,4),b=Math.max(1.6,2.3*k)*(t===3?1.3:1),bar=(bx,by,bw,bh)=>{g.fillStyle=col;g.fillRect(bx,by,bw,bh);g.fillStyle='rgba(0,0,0,.3)';if(bw<bh)g.fillRect(bx+bw-.8,by,.8,bh);else g.fillRect(bx,by+bh-.8,bw,.8);g.fillStyle='rgba(255,255,255,.22)';if(bw<bh)g.fillRect(bx,by,.7,bh);else g.fillRect(bx,by,bw,.7)};
+ g.globalAlpha=lit?.9:1;
+ if(t===0){bar(x+w*.5-b/2,y,b,h);bar(x,y+h*.3-b*.4,w*.5,b*.8)}
+ if(t===1){bar(x+w*.36-b/2,y,b,h);bar(x+w*.72-b/2,y,b,h);g.fillStyle='#d9d4c4';g.beginPath();g.arc(x+w*.72+b*1.6,y+h*.6,1.1*k,0,7);g.fill()}
+ if(t===2){bar(x+w*.64-b/2,y,b,h);bar(x+w*.64,y+h*.26-b*.4,w*.36,b*.8)}
+ if(t===3){bar(x+w*.5-b/2,y,b,h);g.fillStyle='#e4e4e0';g.fillRect(x+w*.5+b*.9,y+h*.5,1.3*k,5*k)}
+ g.globalAlpha=1}
 function decorDark(id,x,y,w,h,k){const v=hv(id*7+3,9);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
  if(v===1){flake(x+w*.2,y+h*.3,h*.17);flake(x+w*.8,y+h*.26,h*.12);flake(x+w*.76,y+h*.74,h*.15);flake(x+w*.2,y+h*.78,h*.1)}
  if(v===2){[[0,.36],[.64,.36]].forEach(([q,cw])=>{const gr=g.createLinearGradient(x+w*q,0,x+w*(q+cw),0);for(let i=0;i<=8;i++)gr.addColorStop(i/8,i%2?'#3d3654':'#272338');g.fillStyle=gr;g.fillRect(x+w*q,y,w*cw,h)});g.fillStyle='#4a4266';g.fillRect(x,y,w,h*.07)}
@@ -324,7 +346,13 @@ function balcony(id,x,bY,w,R,k){const u=R*.7;
  g.fillStyle='rgba(0,0,0,.25)';for(let i=1;i<10;i++)g.fillRect(X+Wd*i/10,bY,1,R);g.fillStyle='rgba(255,255,255,.07)';for(let i=0;i<10;i++)g.fillRect(X+Wd*i/10+1.5,bY,1,R);
  g.fillStyle='rgba(126,62,30,.4)';g.fillRect(X+Wd*rnd(id)*.7,bY+R*.45,Wd*.16,R*.55);g.fillRect(X+Wd*rnd(id*2)*.8,bY+R*.7,Wd*.08,R*.3);
  g.fillStyle='#8f9399';g.fillRect(X-1.5,bY-1.6*k,Wd+3,2.6*k);g.fillStyle='rgba(240,245,255,.85)';g.fillRect(X-.5,bY-2.8*k,Wd+1,1.5*k);
- if(rnd(id*31)>.55){const cs=['#ff5a48','#f0a44a','#5ad17a','#5aa8ff','#ff7ac8'];for(let i=0;i<9;i++){const lx=X+Wd*(i+.5)/9,ly=bY+R*.22+Math.sin(i*1.1)*1.2*k;g.fillStyle=cs[(i+id)%5];g.globalAlpha=.9;g.beginPath();g.arc(lx,ly,1.25*k,0,7);g.fill();g.globalAlpha=.22;g.beginPath();g.arc(lx,ly,3.4*k,0,7);g.fill()}g.globalAlpha=1}
+ if(rnd(id*31)>.5){const cs=['#ff5a48','#f0a44a','#5ad17a','#5aa8ff','#ff7ac8'],n=7,pt=i=>[X+Wd*(i+.5)/n,bY+R*.3+Math.sin(i*1.1)*1.2*k+(i%2?1.5*k:0)];
+  g.strokeStyle='rgba(8,10,14,.85)';g.lineWidth=.8;g.beginPath();g.moveTo(X,bY+R*.14);for(let i=0;i<n;i++){const [lx,ly]=pt(i);g.lineTo(lx,ly-2.6*k)}g.lineTo(X+Wd,bY+R*.14);g.stroke();
+  for(let i=0;i<n;i++){const [lx,ly]=pt(i),ty=(i+id)%5,c=cs[(i*2+id)%5],z=2.9*k;g.globalAlpha=.2;g.fillStyle=ty===1?'#ffd76a':ty===2?'#dfe8ff':ty===3?'#ff5a48':c;g.beginPath();g.arc(lx,ly,z*1.7,0,7);g.fill();g.globalAlpha=1;
+   if(ty===0||ty===4){g.fillStyle=c;g.beginPath();g.ellipse(lx,ly,z*.55,z*.8,0,0,7);g.fill();g.fillStyle='rgba(255,255,255,.7)';g.fillRect(lx-z*.2,ly-z*.5,z*.2,z*.35);g.fillStyle='#16181e';g.fillRect(lx-z*.25,ly-z*1.05,z*.5,z*.3)}
+   else if(ty===1){g.fillStyle='#ffd76a';star(g,lx,ly,z)}
+   else if(ty===2){flake(lx,ly,z)}
+   else{g.fillStyle='#e8c7ad';g.beginPath();g.arc(lx,ly,z*.55,0,7);g.fill();g.fillStyle='#f4f4f2';g.beginPath();g.arc(lx,ly+z*.45,z*.6,0,Math.PI);g.fill();g.fillStyle='#d8372c';g.beginPath();g.moveTo(lx-z*.65,ly-z*.25);g.lineTo(lx+z*.65,ly-z*.25);g.lineTo(lx+z*.2,ly-z*1.2);g.fill();g.fillStyle='#f4f4f2';g.fillRect(lx-z*.7,ly-z*.4,z*1.4,z*.28);g.beginPath();g.arc(lx+z*.2,ly-z*1.2,z*.22,0,7);g.fill()}}}
  g.lineCap='butt';g.lineJoin='miter';
 }
 function door(s,cx,by,gy,base,pw,k){
@@ -378,8 +406,9 @@ function scene(){
   const slot=(rows-1-f)*cols+c,id=slot+1,px=hx+c*pw,py=top+(rows-1-f)*fh,x=px+(pw-ww)/2,y=py+fh*.12,w=L.order[slot];FIRST&&rects.push({win:w,x:px,y:py,w:pw,h:fh});
   gr=g.createLinearGradient(0,y+wh,0,py+fh);gr.addColorStop(0,'rgba(10,10,14,.4)');gr.addColorStop(1,'rgba(10,10,14,0)');g.fillStyle=gr;for(let i=0;i<3;i++)g.fillRect(x+ww*(.12+rnd(id*3+i)*.76),y+wh+3,1.5+rnd(id+i)*2,fh*.2);
   if(w)glow(g,x+ww/2,y+wh/2,pw*.95,'rgba(255,176,96,.26)');
-  g.fillStyle='#0a0b10';g.fillRect(x-3,y-3,ww+6,wh+6);g.fillStyle=w?(w.mine?'#f0a44a':['#d6cfbd','#eeeeea','#9a7d60'][((id*2654435761>>>0)>>>11)%3]):['#4d515c','#5b5d63','#4a3f38'][((id*2654435761>>>0)>>>11)%3];g.fillRect(x-1,y-1,ww+2,wh+2);
-  const ix=x+2,iy=y+2,iw=ww-4,ih=wh-4;
+  const fc=hv(id*5+2,6),fcol=w?(w.mine?'#f0a44a':['#d9d2c0','#f0f0ec','#8fbdd2','#9a7a5c','#86ad8e','#c9c4b8'][fc]):['#5a5850','#666864','#3f5a68','#4a3c30','#3c5244','#55534d'][fc],fr=Math.max(2,2.8*k);
+  g.fillStyle='#07080c';g.fillRect(x-fr-2,y-fr-2,ww+fr*2+4,wh+fr*2+4);g.fillStyle=fcol;g.fillRect(x-fr,y-fr,ww+fr*2,wh+fr*2);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(x-fr,y-fr,ww+fr*2,.8);g.fillRect(x-fr,y-fr,.8,wh+fr*2);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x-fr,y+wh+fr-.9,ww+fr*2,.9);g.fillRect(x+ww+fr-.9,y-fr,.9,wh+fr*2);
+  const ix=x,iy=y,iw=ww,ih=wh;
   if(w){const im=need(w);
    if(im.complete&&im.naturalWidth){const r=Math.max(iw/im.naturalWidth,ih/im.naturalHeight),sw=iw/r,sh=ih/r;try{g.filter='sepia(.3) saturate(.78) contrast(1.08)'}catch(e){}
     g.drawImage(im,(im.naturalWidth-sw)/2,(im.naturalHeight-sh)/2,sw,sh,ix,iy,iw,ih);try{g.filter='none'}catch(e){}}
@@ -387,14 +416,14 @@ function scene(){
    g.fillStyle='rgba(255,170,80,.13)';g.fillRect(ix,iy,iw,ih);
    gr=g.createLinearGradient(0,iy,0,iy+ih*.3);gr.addColorStop(0,'rgba(0,0,0,.4)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(ix,iy,iw,ih*.3);
    [[ix,1],[ix+iw,-1]].forEach(([cx,d])=>{gr=g.createLinearGradient(cx,0,cx+d*iw*.14,0);gr.addColorStop(0,'rgba(255,240,215,.5)');gr.addColorStop(1,'rgba(255,240,215,0)');g.fillStyle=gr;g.fillRect(Math.min(cx,cx+d*iw*.14),iy,iw*.14,ih)});
-   g.fillStyle='rgba(214,207,189,.4)';g.fillRect(ix+iw*.5-1,iy,2,ih);decorLit(id,ix,iy,iw,ih,k)}
+   decorLit(id,ix,iy,iw,ih,k);sash(id,ix,iy,iw,ih,k,fcol,1)}
   else{gr=g.createLinearGradient(ix,iy,ix+iw,iy+ih);gr.addColorStop(0,'#0e111a');gr.addColorStop(1,'#181e2c');g.fillStyle=gr;g.fillRect(ix,iy,iw,ih);
    g.fillStyle='rgba(255,255,255,.04)';g.beginPath();g.moveTo(ix+iw*.55,iy);g.lineTo(ix+iw*.8,iy);g.lineTo(ix+iw*.45,iy+ih);g.lineTo(ix+iw*.2,iy+ih);g.fill();
-   g.fillStyle='#4d515c';g.fillRect(ix+iw*.5-1,iy,2,ih);decorDark(id,ix,iy,iw,ih,k);
+   decorDark(id,ix,iy,iw,ih,k);sash(id,ix,iy,iw,ih,k,fcol,0);
    const cx=ix+iw/2,cy=iy+ih/2,r=Math.min(11*k,ih*.26);g.fillStyle='#0e111aee';g.beginPath();g.arc(cx,cy,r,0,7);g.fill();g.strokeStyle='rgba(240,164,74,.7)';g.lineWidth=1.4;g.beginPath();g.arc(cx,cy,r,0,7);g.moveTo(cx-r*.45,cy);g.lineTo(cx+r*.45,cy);g.moveTo(cx,cy-r*.45);g.lineTo(cx,cy+r*.45);g.stroke();
    // a string bag of groceries hung out in the cold
    if(rnd(id*41)>.72&&!(f>0&&(c%4===1||c%4===2))){const sx=x+ww*.86,sy=y+wh+6*k;g.strokeStyle='#8d8f96';g.lineWidth=1;g.beginPath();g.moveTo(sx,y+wh);g.lineTo(sx,sy);g.stroke();g.fillStyle='#b9a37a';g.beginPath();g.ellipse(sx,sy+5*k,4.5*k,6*k,0,0,7);g.fill();g.strokeStyle='rgba(40,40,40,.5)';g.beginPath();g.moveTo(sx-4*k,sy+3*k);g.lineTo(sx+4*k,sy+8*k);g.moveTo(sx+4*k,sy+3*k);g.lineTo(sx-4*k,sy+8*k);g.stroke()}}
-  g.fillStyle='#b9b4a6';g.fillRect(x-4,y+wh+2,ww+8,3);g.fillStyle='rgba(240,245,255,.75)';g.fillRect(x-4,y+wh+.5,ww+8,1.6);g.fillStyle='rgba(0,0,0,.45)';g.fillRect(x-3,y+wh+5,ww+6,2);
+  g.fillStyle='#8f949c';g.fillRect(x-5*k,y+wh+2.8*k,ww+10*k,2.4*k);g.fillStyle='rgba(240,245,255,.85)';for(let i=0;i<5;i++){const sx=x-4*k+(ww+8*k)*rnd(id*9+i),sw=(8+rnd(id+i)*14)*k;g.beginPath();g.ellipse(sx,y+wh+2.9*k,sw/2,1.7*k,0,Math.PI,0);g.fill()}g.fillRect(x-5*k,y+wh+2.2*k,ww+10*k,1.1*k);g.fillStyle='rgba(0,0,0,.45)';g.fillRect(x-3,y+wh+5,ww+6,2);
   if(f>0&&(c%4===1||c%4===2))balcony(id,x,y+wh+5,ww,fh*.21,k);
   if(rnd(id*17)>.84){g.fillStyle='#b9bcc0';g.fillRect(x+ww+2,y+wh*.52,pw*.08,pw*.07);g.fillStyle='#7d8288';g.fillRect(x+ww+3,y+wh*.52+2,pw*.08-2,1)}
   if(w&&slot<cols){const r=7*k;g.fillStyle='#f0a44a';g.beginPath();g.arc(x+1,y+1,r,0,7);g.fill();g.fillStyle='#1d1203';g.font=`700 ${r*1.3}px Arial`;g.textAlign='center';g.textBaseline='middle';g.fillText('★',x+1,y+1.5)}
@@ -475,7 +504,7 @@ function scene(){
 // ---- the living layer: snow, the rooftop sign, grannies on the bench, a cat ----
 let flakes=[];
 const LD=()=>Math.min(coarse?1.5:2,window.devicePixelRatio||1);
-function sizeLive(){const d=LD();[[lv,L.by],[ylv,L.yh]].forEach(([c,h])=>{c.width=Math.round(L.W*d);c.height=Math.round(h*d)});const n=Math.round(L.W*L.H/(coarse?16000:9000));if(flakes.length!==n)flakes=Array.from({length:n},(_,i)=>({x:rnd(i*3),y:rnd(i*7),s:.8+rnd(i)*1.8,v:.0012+rnd(i*11)*.002,p:rnd(i*5)*7}));
+function sizeLive(){const d=LD();[[lv,L.by],[ylv,L.yh]].forEach(([c,h])=>{c.width=Math.round(L.W*d);c.height=Math.round(h*d);c.style.height=h+'px'});const n=Math.round(L.W*L.H/(coarse?16000:9000));if(flakes.length!==n)flakes=Array.from({length:n},(_,i)=>({x:rnd(i*3),y:rnd(i*7),s:.8+rnd(i)*1.8,v:.0012+rnd(i*11)*.002,p:rnd(i*5)*7}));
  // the neon letters are drawn once, lit and dim, then only blitted
  const s=L.sign,pad=s.fs*.8,w=Math.ceil(s.tw+pad*2),h=Math.ceil(s.fs*1.3+pad*2);
  signSpr=[0,1].map(off=>{const c=document.createElement('canvas');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);const x=c.getContext('2d');x.scale(d,d);x.font=`600 ${s.fs}px Oswald,"Arial Narrow",Arial`;x.textAlign='center';x.textBaseline='middle';try{x.letterSpacing=(s.fs*.16)+'px'}catch(e){}
@@ -509,9 +538,9 @@ function livePass(t){
   // neon letters: one tube is tired and blinks now and then
   const s=L.sign,dead=!calm&&(Math.sin(t/190)>.93||Math.sin(t/2300)>.985);a.drawImage(signSpr[dead?1:0],s.x-signSpr.w/2,s.y-signSpr.h/2,signSpr.w,signSpr.h);
   // a curtain of warm lights under the roof edge, glowing stars where the panels meet
-  const y0=L.top+1,n=Math.floor(L.hw/(9*k));a.strokeStyle='rgba(8,10,14,.75)';a.lineWidth=.7;a.beginPath();a.moveTo(L.hx,y0);a.lineTo(L.hx+L.hw,y0);a.stroke();
-  for(let i=0;i<n;i++){const x=L.hx+L.hw*(i+.5)/n,len=1+Math.floor(rnd(i*7)*3);a.globalAlpha=1;a.beginPath();a.moveTo(x,y0);a.lineTo(x,y0+len*3.3*k);a.stroke();for(let j=1;j<=len;j++)bulb(5,x,y0+j*3.3*k,calm?.85:.45+.55*Math.sin(t/520+i*2.3+j*1.3),10*k)}
-  for(let c=0;c<=L.cols;c++){const x=L.hx+c*L.pw+(c===0?6*k:c===L.cols?-6*k:0),y=L.top+16*k,pu=calm?1:.72+.28*Math.sin(t/900+c*1.7);a.globalAlpha=1;a.beginPath();a.moveTo(x,y0);a.lineTo(x,y-5*k);a.stroke();bulb(1,x,y,pu,30*k);a.globalAlpha=1;a.fillStyle='#ffd76a';star(a,x,y,5*k);a.fillStyle='#fff3c4';star(a,x,y,2.4*k)}
+  const y0=L.sky+2.5,n=Math.floor(L.hw/(9*k));a.strokeStyle='rgba(8,10,14,.75)';a.lineWidth=.7;a.beginPath();a.moveTo(L.hx,y0);a.lineTo(L.hx+L.hw,y0);a.stroke();
+  for(let i=0;i<n;i++){const x=L.hx+L.hw*(i+.5)/n,len=1+Math.floor(rnd(i*7)*3);a.globalAlpha=1;a.beginPath();a.moveTo(x,y0);a.lineTo(x,y0+len*3.1*k);a.stroke();for(let j=1;j<=len;j++)bulb(5,x,y0+j*3.1*k,calm?.85:.45+.55*Math.sin(t/520+i*2.3+j*1.3),10*k)}
+  for(let c=0;c<=L.cols;c++){const x=L.hx+c*L.pw+(c===0?6*k:c===L.cols?-6*k:0),y=L.sky+L.roof*.62,pu=calm?1:.72+.28*Math.sin(t/900+c*1.7);a.globalAlpha=1;a.beginPath();a.moveTo(x,y0);a.lineTo(x,y-4*k);a.stroke();bulb(1,x,y,pu,24*k);a.globalAlpha=1;a.fillStyle='#ffd76a';star(a,x,y,4*k);a.fillStyle='#fff3c4';star(a,x,y,1.9*k)}
   a.globalAlpha=1}
  if(LP===2)(L.canopies||[]).forEach((c,i)=>{const n=9,sag=3.5*k;a.strokeStyle='rgba(8,10,14,.8)';a.lineWidth=.8;a.globalAlpha=1;a.beginPath();a.moveTo(c.x0,c.y);a.quadraticCurveTo((c.x0+c.x1)/2,c.y+sag*2,c.x1,c.y);a.stroke();
   for(let j=0;j<n;j++){const q=(j+.5)/n;bulb((j+i)%5,c.x0+(c.x1-c.x0)*q,c.y+sag*4*q*(1-q)+2*k,calm?.9:.5+.5*Math.sin(t/420+j*1.9+i),12*k)}a.globalAlpha=1});
@@ -555,7 +584,6 @@ const CHEV=d=>`<svg viewBox="0 0 16 16"><path d="${d<0?'M10 3 5 8l5 5':'M6 3l5 5
 function showMemory(id,dir,justLiked){
  const w=wins[id];if(!w)return;cur=id;sel=id;mode='mem';draw();const on=!!liked[id],ids=litIds();
  openView(`Окно ${ids.indexOf(id)+1} из ${ids.length}`);
- const okU=u=>/^[A-Za-z0-9_]{3,32}$/.test(u||'');
  const name=okU(w.u)?`<a href="https://t.me/${esc(w.u)}" data-tg="${esc(w.u)}">${esc(w.n)}</a>`:esc(w.n);
  vw.innerHTML=`<article class="post ${dir?(dir>0?'out-r':'out-l'):''}">
   <div class="ph"><img src="${esc(w.img)}" alt="" draggable="false"><button class="nav l" id="pv" aria-label="Предыдущее окно">${CHEV(-1)}</button><button class="nav r" id="nx" aria-label="Следующее окно">${CHEV(1)}</button>
@@ -563,22 +591,25 @@ function showMemory(id,dir,justLiked){
   <div class="pad"><div class="who">${ava(w.n)}<div><b>${name}</b><div class="when">${clock(w.at)}</div></div></div>
    <p class="txt">${esc(w.t)}</p>
    ${w.mine?`<div class="more"><button id="x1">Этажом выше · ${P_UP} ₽</button><button id="x24">В тренд · ${P_TOP} ₽</button></div>`:''}
-   <div class="act"><button id="share">Поделиться</button><button class="rep" id="rep">Пожаловаться</button><button class="like" id="like" aria-pressed="${on}">Помню <svg viewBox="0 0 16 14"><path d="M8 13.5 1.6 7.3a3.7 3.7 0 0 1 5.2-5.2L8 3.3l1.2-1.2a3.7 3.7 0 0 1 5.2 5.2z"/></svg> <span>${w.l+(on?1:0)}</span>${justLiked?'<i class="plus">выше ↑</i>':''}</button></div><div id="repBox"></div></div>
+   <div class="act"><button id="share">Поделиться</button><button class="rep" id="rep">Пожаловаться</button><button class="like" id="like" aria-pressed="${on}">Помню <svg viewBox="0 0 16 14"><path d="M8 13.5 1.6 7.3a3.7 3.7 0 0 1 5.2-5.2L8 3.3l1.2-1.2a3.7 3.7 0 0 1 5.2 5.2z"/></svg> <span>${w.l}</span>${justLiked?'<i class="plus">выше ↑</i>':''}</button></div><div id="repBox"></div></div>
   <div class="cms"><div id="cl">${w.c.map(c=>`<div class="cm">${ava(c.n,1)}<p><b>${okU(c.u)?`<a href="https://t.me/${esc(c.u)}" data-tg="${esc(c.u)}">${esc(c.n)}</a>`:esc(c.n)}</b> ${esc(c.t)}<span class="when">${clock(c.at)}</span></p></div>`).join('')}</div>
    <form class="cform" id="cf"><input id="ci" maxlength="140" autocomplete="off" placeholder="Комментировать…" aria-label="Комментарий"><button class="vk">Отправить</button></form></div></article>`;
  if(!justLiked)vw.scrollTop=0;requestAnimationFrame(()=>{const p=vw.querySelector('.post');p&&p.classList.remove('out-l','out-r')});
  $('pv').onclick=()=>step(-1);$('nx').onclick=()=>step(1);
- $('like').onclick=()=>{liked[id]=!liked[id];save();hap();const sc=vw.scrollTop;showMemory(id,0,liked[id]);vw.scrollTop=sc};
+ if(online&&!w.cl){w.cl=true;api('/rest/v1/comments?select=name,tg_username,body,created_at&window_id=eq.'+id+'&order=created_at').then(rows=>{w.c=(rows||[]).map(r=>({n:r.name,u:r.tg_username||'',t:r.body,at:Date.parse(r.created_at)}));if(cur===id&&mode==='mem'&&w.c.length){const sc=vw.scrollTop;showMemory(id,0,false);vw.scrollTop=sc}}).catch(()=>{w.cl=false})}
+ $('like').onclick=()=>{const was=!!liked[id];liked[id]=!was;w.l=Math.max(0,w.l+(was?-1:1));hap();const sc=vw.scrollTop;showMemory(id,0,!was);vw.scrollTop=sc;
+  if(online)(was?api('/rest/v1/likes?window_id=eq.'+id+'&device_id=eq.'+dev,{method:'DELETE'}):api('/rest/v1/likes',{method:'POST',body:JSON.stringify({window_id:id,device_id:dev})})).catch(()=>{liked[id]=was;w.l=Math.max(0,w.l+(was?1:-1));toast('Нет связи: «Помню» не сохранилось');if(cur===id)showMemory(id,0,false)})};
  $('share').onclick=()=>share(id);
  if(inTg)vw.querySelectorAll('[data-tg]').forEach(tl=>tl.onclick=e=>{e.preventDefault();try{tg.openTelegramLink('https://t.me/'+tl.dataset.tg)}catch(_){}});
  if(w.mine){$('x1').onclick=()=>boost(id,0);$('x24').onclick=()=>boost(id,1)}
  $('rep').onclick=()=>{$('repBox').innerHTML=`<div class="reasons">${['Политика или война','Мат и оскорбления','Чужие личные данные','Реклама','Другое'].map(r=>`<button type="button">${r}</button>`).join('')}</div>`;$('repBox').onclick=e=>{if(e.target.closest('button')){$('repBox').innerHTML='';toast('Жалоба принята (в макете никуда не уходит)')}}};
- $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;const bad=clean(t),wait=Math.ceil((20000-(Date.now()-lastC))/1000);if(bad){toast(bad);return}if(wait>0){toast(`Следующий комментарий через ${wait} с`);return}if(t===lastT){toast('Такой комментарий уже есть');return}lastC=Date.now();lastT=t;w.c.push({n:myName||'Гость',t,at:Date.now(),u:me&&me.username||''});save();showMemory(id,0,false);vw.scrollTop=vw.scrollHeight};
+ $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;const bad=clean(t),wait=Math.ceil((20000-(Date.now()-lastC))/1000);if(bad){toast(bad);return}if(wait>0){toast(`Следующий комментарий через ${wait} с`);return}if(t===lastT){toast('Такой комментарий уже есть');return}lastC=Date.now();lastT=t;const c={n:(myName||'Гость').slice(0,24),t,at:Date.now(),u:me&&me.username||''};w.c.push(c);showMemory(id,0,false);vw.scrollTop=vw.scrollHeight;
+  if(online)api('/rest/v1/comments',{method:'POST',body:JSON.stringify({window_id:id,device_id:dev,name:c.n,tg_username:okU(c.u)?c.u:null,body:t})}).catch(err=>{w.c.splice(w.c.indexOf(c),1);toast(/too many/.test(err.message)?'Слишком часто. Подождите минуту':'Комментарий не отправился: нет связи');if(cur===id&&mode==='mem')showMemory(id,0,false)})};
 }
-function boost(id,top){const w=wins[id],o=ranked(),r=o.indexOf(w),t=o[top?0:Math.max(0,r-L.cols)];if(t===w){toast('Это окно уже на самом верху');return}w.b=(w.b||0)+score(t)-score(w)+1;save();hap(1);showMemory(id);scr.scrollTop=0;toast(`Окно поднялось. В макете ${top?P_TOP:P_UP} ₽ не списаны`)}
+function boost(id,top){if(online){toast('Продвижение включится вместе с оплатой');return}const w=wins[id],o=ranked(),r=o.indexOf(w),t=o[top?0:Math.max(0,r-L.cols)];if(t===w){toast('Это окно уже на самом верху');return}w.b=(w.b||0)+score(t)-score(w)+1;save();hap(1);showMemory(id);scr.scrollTop=0;toast(`Окно поднялось. В макете ${top?P_TOP:P_UP} ₽ не списаны`)}
 function share(id){const w=wins[id],text=['Смотри, какое окно горит в «Старом доме»','Помнишь такое?','Нашёл окно прямо из детства','Вот были времена','Зайди во двор, тут всё как раньше','Это же прям про нас'][Math.floor(Math.random()*6)];
  // a page per starter photo carries the picture for the link preview; own uploads fall back to the bot link
- const url=w.k&&BASE.some(b=>b.k===w.k)?`${SITE}s/${w.k}.html`:`https://t.me/${BOT}?startapp=w${id}`;
+ const url=w.k&&!w.mine&&BASE.some(b=>b.k===w.k)?`${SITE}s/${w.k}.html`:`https://t.me/${BOT}?startapp=w${id}`;
  if(inTg){try{tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);return}catch(e){}}
  const ok=()=>toast('Ссылка на окно скопирована');try{navigator.clipboard.writeText(url).then(ok,()=>toast(url))}catch(e){toast(url)}}
 {let sx=0,sy=0,act=false;vw.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;act=mode==='mem'&&!!e.target.closest('.ph')&&!e.target.closest('button,a')});
@@ -593,7 +624,7 @@ function showPay(){mode='form';openView('Ещё одно окно');
   <p class="hint">Это макет: деньги не списываются.</p></div></article>`;
  $('buy').onclick=()=>{draft={img:'',pick:'',t:'',n:myName,paid:true};showForm()}}
 function showForm(){
- if(freeDay&&!(draft&&draft.paid))return showPay();
+ if((freeDay||Object.values(wins).some(w=>w.mine))&&!(draft&&draft.paid))return showPay();
  if(!draft)draft={img:'',pick:'',t:'',n:myName};mode='form';
  openView('Новое окно');
  vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Зажечь окно навсегда</h2><p class="hint">${draft.paid?'Оплачено (макет).':'Первое окно бесплатно.'} Новое окно появляется внизу. Чем больше «Помню», тем выше оно поднимается.</p>
@@ -606,12 +637,20 @@ function showForm(){
  const keep=()=>{draft.t=$('nt').value;draft.n=$('nn').value};
  $('strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;keep();const k=BASE.find(x=>x.k===b.dataset.k);draft.pick=k.k;draft.img=k.img;draft.by=k.by;draft.lic=k.lic;const sc=vw.scrollTop;showForm();vw.scrollTop=sc};
  $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;keep();if(f.size>5*1048576){toast('Файл больше 5 МБ. Выберите поменьше');return}
-  const rd=new FileReader();rd.onload=()=>{const fin=src=>{draft.img=src;draft.pick='';draft.by='';showForm()};if(f.type==='image/gif')return fin(rd.result);
+  draft.gif=f.type==='image/gif'&&f.size<=400*1024?f:null;if(f.type==='image/gif'&&!draft.gif)toast('Гифка больше 400 КБ, возьму первый кадр');
+  const rd=new FileReader();rd.onload=()=>{const fin=src=>{draft.img=src;draft.pick='';draft.by='';showForm()};if(draft.gif)return fin(rd.result);
    const im=new Image();im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);fin(c.toDataURL('image/jpeg',.78))};im.src=rd.result};rd.readAsDataURL(f)};
  $('nf').onsubmit=e=>{e.preventDefault();keep();const t=draft.t.trim();if(!t)return;if(!draft.img){toast('Добавьте фото или выберите готовую картинку');return}
   const bad=clean(t)||clean(draft.n);if(bad){toast(bad);return}
-  myName=draft.n.trim()||'Без подписи';const d=new Date(),id=Date.now();if(!draft.paid)freeDay='1';
-  wins[id]={id,k:draft.pick,th:draft.pick?'th/'+draft.pick+'.jpg':'',img:draft.img,t,n:myName,u:me&&me.username||'',l:0,by:draft.by||'',lic:draft.lic||'',st:`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`,at:id,c:[],mine:true};draft=null;save();hap(1);showMemory(id);scr.scrollTop=scr.scrollHeight;toast('Окно ваше навсегда')};
+  myName=(draft.n.trim()||'Без подписи').slice(0,24);const d=new Date(),st=`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`,btn=e.target.querySelector('button'),dr=draft;
+  const local=()=>{const id=Date.now();if(!dr.paid)freeDay='1';wins[id]={id,k:dr.pick,th:dr.pick?'th/'+dr.pick+'.jpg':'',img:dr.img,t,n:myName,u:me&&me.username||'',l:0,by:dr.by||'',lic:dr.lic||'',st,at:id,c:[],cl:true,mine:true};return id};
+  const done=id=>{draft=null;save();hap(1);showMemory(id);scr.scrollTop=scr.scrollHeight;toast('Окно ваше навсегда')};
+  if(!online)return done(local());
+  btn.disabled=true;btn.textContent='Зажигаем…';
+  (async()=>{const row={device_id:dev,body:t,name:myName,tg_username:okU(me&&me.username)?me.username:null,stamp:st};
+   if(dr.pick)row.base_key=dr.pick;else{const base=dev+'/'+Date.now(),th=await toBlob(dr.img,280,.72),full=dr.gif||await toBlob(dr.img,900,.8),ext=dr.gif?'gif':'jpg';await up(base+'.'+ext,full);await up(base+'_t.jpg',th);row.img_path=base+'.'+ext;row.thumb_path=base+'_t.jpg'}
+   const r=await api('/rest/v1/windows',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)}),w=fromRow(r[0]);w.cl=true;wins[w.id]=w;done(w.id)})()
+   .catch(err=>{btn.disabled=false;btn.textContent='Зажечь окно';toast(/too many/.test(err.message)?'Слишком много окон за час. Попробуйте позже':'Не получилось зажечь окно: нет связи с домом')})};
 }
 
 // ---- player ----
@@ -657,11 +696,11 @@ if(tg){try{tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#0b0d16'
 else if(document.documentElement.requestFullscreen&&matchMedia('(min-width:700px)').matches){$('fs').hidden=false;$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
 
 let lastS='';new ResizeObserver(()=>{const s=$('sw').clientWidth+'x'+$('sw').clientHeight;if(scr.clientWidth&&s!==lastS){lastS=s;draw()}}).observe($('sw'));
-draw();
+draw();sync();setInterval(()=>{if(!document.hidden&&view.hidden)sync()},90000);
 if(document.fonts&&document.fonts.load)document.fonts.load('600 20px Oswald','СТАРЫЙ').then(()=>draw()).catch(()=>{});
 const sp=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||location.hash.slice(1)||'',dw=sp.match(/^w(\d+)$/),dk=sp.match(/^k_(\w+)$/);
-const target=dw?wins[+dw[1]]:dk?Object.values(wins).find(w=>w.k===dk[1]):null;
-if(target)setTimeout(()=>showMemory(target.id),300);
+const target=dw||dk;
+if(target)setTimeout(()=>{const w=dw?wins[+dw[1]]:Object.values(wins).find(x=>x.k===dk[1]&&!x.mine)||Object.values(wins).find(x=>x.k===dk[1]);if(w)showMemory(w.id)},1600);
 else if(!seenIntro)$('intro').hidden=false;
 $('enter').onclick=()=>{$('intro').hidden=true;seenIntro=true;save()};
 })();
