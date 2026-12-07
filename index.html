@@ -182,7 +182,7 @@ const $=id=>document.getElementById(id);
 const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
 const inTg=!!(tg&&tg.initData);
 const BOT='StaryDomBot',SITE='https://vaalaknisha-glitch.github.io/';
-const MINSLOTS=48,P_WIN=99,P_UP=49,P_TOP=299;
+const MINSLOTS=48,P_WIN=75,P_UP=39,P_TOP=229,ST='⭐';
 if(inTg)document.getElementById('app').classList.add('in-tg');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -240,6 +240,12 @@ async function sync(){try{const [rows,lk]=await Promise.all([api('/rest/v1/windo
   const keep={};for(const id in wins){if(wins[id].cl)keep[id]=wins[id].c;delete wins[id]}for(const id in liked)delete liked[id];
   rows.forEach(r=>{const w=fromRow(r);if(!w)return;if(keep[w.id]){w.c=keep[w.id];w.cl=true}wins[w.id]=w});(lk||[]).forEach(x=>liked[x.window_id]=true);
   online=true;if(cur&&!wins[cur])closeView();draw()}catch(e){}}
+const FN=SB+'/functions/v1/bot';
+async function buy(kind,wid){
+ if(!inTg||!tg.openInvoice){toast('Оплата работает внутри Telegram: откройте дом через @'+BOT);return false}
+ let link='';try{const r=await fetch(FN+'/invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,device:dev,window_id:wid||0,initData:tg.initData})});const j=await r.json();link=j.link||''}catch(e){}
+ if(!link){toast('Оплата сейчас недоступна, попробуйте позже');return false}
+ return new Promise(res=>tg.openInvoice(link,st=>{if(st==='paid'){hap(1);res(true)}else{if(st==='failed')toast('Оплата не прошла');res(false)}}))}
 const toBlob=(src,max,q)=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',q)};im.onerror=()=>rej(new Error('image'));im.src=src});
 const up=(path,blob)=>fetch(SB+'/storage/v1/object/windows/'+path,{method:'POST',headers:{apikey:SK,Authorization:'Bearer '+SK,'Content-Type':blob.type||'image/jpeg'},body:blob}).then(r=>{if(!r.ok)throw new Error('upload '+r.status)});
 const ranked=()=>Object.values(wins).sort((x,y)=>score(y)-score(x)||x.at-y.at);
@@ -598,7 +604,7 @@ function showMemory(id,dir,justLiked){
    <span class="stamp">${esc(w.st||'')}</span></div>
   <div class="pad"><div class="who">${ava(w.n)}<div><b>${name}</b><div class="when">${clock(w.at)}</div></div></div>
    <p class="txt">${esc(w.t)}</p>
-   ${w.mine?`<div class="more"><button id="x1">Этажом выше · ${P_UP} ₽</button><button id="x24">В тренд · ${P_TOP} ₽</button></div>`:''}
+   ${w.mine?`<div class="more"><button id="x1">Этажом выше · ${P_UP} ${ST}</button><button id="x24">В тренд · ${P_TOP} ${ST}</button></div>`:''}
    <div class="act"><button id="share">Поделиться</button><button class="rep" id="rep">Пожаловаться</button><button class="like" id="like" aria-pressed="${on}">Помню <svg viewBox="0 0 16 14"><path d="M8 13.5 1.6 7.3a3.7 3.7 0 0 1 5.2-5.2L8 3.3l1.2-1.2a3.7 3.7 0 0 1 5.2 5.2z"/></svg> <span>${w.l}</span>${justLiked?'<i class="plus">выше ↑</i>':''}</button></div><div id="repBox"></div></div>
   <div class="cms"><div id="cl">${w.c.map(c=>`<div class="cm">${ava(c.n,1)}<p><b>${okU(c.u)?`<a href="https://t.me/${esc(c.u)}" data-tg="${esc(c.u)}">${esc(c.n)}</a>`:esc(c.n)}</b> ${esc(c.t)}<span class="when">${clock(c.at)}</span></p></div>`).join('')}</div>
    <form class="cform" id="cf"><input id="ci" maxlength="140" autocomplete="off" placeholder="Комментировать…" aria-label="Комментарий"><button class="vk">Отправить</button></form></div></article>`;
@@ -615,7 +621,7 @@ function showMemory(id,dir,justLiked){
  $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;const bad=clean(t),wait=Math.ceil((20000-(Date.now()-lastC))/1000);if(bad){toast(bad);return}if(wait>0){toast(`Следующий комментарий через ${wait} с`);return}if(t===lastT){toast('Такой комментарий уже есть');return}lastC=Date.now();lastT=t;const c={n:(myName||'Гость').slice(0,24),t,at:Date.now(),u:me&&me.username||''};w.c.push(c);showMemory(id,0,false);vw.scrollTop=vw.scrollHeight;
   if(online)api('/rest/v1/comments',{method:'POST',body:JSON.stringify({window_id:id,device_id:dev,name:c.n,tg_username:okU(c.u)?c.u:null,body:t})}).catch(err=>{w.c.splice(w.c.indexOf(c),1);toast(/too many/.test(err.message)?'Слишком часто. Подождите минуту':'Комментарий не отправился: нет связи');if(cur===id&&mode==='mem')showMemory(id,0,false)})};
 }
-function boost(id,top){if(online){toast('Продвижение включится вместе с оплатой');return}const w=wins[id],o=ranked(),r=o.indexOf(w),t=o[top?0:Math.max(0,r-L.cols)];if(t===w){toast('Это окно уже на самом верху');return}w.b=(w.b||0)+score(t)-score(w)+1;save();hap(1);showMemory(id);scr.scrollTop=0;toast(`Окно поднялось. В макете ${top?P_TOP:P_UP} ₽ не списаны`)}
+function boost(id,top){if(online){buy(top?'top':'up',id).then(ok=>{if(!ok)return;toast(top?'Окно уходит в тренд':'Окно поднимается');setTimeout(()=>sync().then(()=>{if(cur===id)showMemory(id)}),2500)});return}const w=wins[id],o=ranked(),r=o.indexOf(w),t=o[top?0:Math.max(0,r-L.cols)];if(t===w){toast('Это окно уже на самом верху');return}w.b=(w.b||0)+score(t)-score(w)+1;save();hap(1);showMemory(id);scr.scrollTop=0;toast(`Окно поднялось. В макете ${top?P_TOP:P_UP} ₽ не списаны`)}
 function share(id){const w=wins[id],text=['Смотри, какое окно горит в «Старом доме»','Помнишь такое?','Нашёл окно прямо из детства','Вот были времена','Зайди во двор, тут всё как раньше','Это же прям про нас'][Math.floor(Math.random()*6)];
  // a page per starter photo carries the picture for the link preview; own uploads fall back to the bot link
  const url=w.k&&!w.mine&&BASE.some(b=>b.k===w.k)?`${SITE}s/${w.k}.html`:`https://t.me/${BOT}?startapp=w${id}`;
@@ -628,15 +634,15 @@ function share(id){const w=wins[id],text=['Смотри, какое окно г�
 // ---- your own window: the first is free and stays forever, each next one is paid ----
 let draft=null;
 function showPay(){mode='form';openView('Ещё одно окно');
- vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Ещё одно окно</h2><p class="hint">Первое окно бесплатное и остаётся в доме навсегда. Каждое следующее стоит ${P_WIN} ₽, оплата звёздами Телеграма.</p>
-  <div class="opts"><button id="buy"><span>Окно навсегда</span><b>${P_WIN} ₽</b></button></div>
-  <p class="hint">Это макет: деньги не списываются.</p></div></article>`;
- $('buy').onclick=()=>{draft={img:'',pick:'',t:'',n:myName,paid:true};showForm()}}
+ vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Ещё одно окно</h2><p class="hint">Первое окно бесплатное и остаётся в доме навсегда. Каждое следующее стоит ${P_WIN} ${ST} — звёзды Telegram, примерно 99 ₽.</p>
+  <div class="opts"><button id="buy"><span>Окно навсегда</span><b>${P_WIN} ${ST}</b></button></div>
+  <p class="hint">${online?'Оплата проходит внутри Telegram. Звёзды можно купить там же, в настройках.':'Сейчас нет связи с домом, оплата недоступна.'}</p></div></article>`;
+ $('buy').onclick=async e=>{if(!online){toast('Нет связи с домом');return}const b=e.currentTarget;b.disabled=true;const ok=await buy('win');b.disabled=false;if(ok){draft={img:'',pick:'',t:'',n:myName,paid:true};showForm();toast('Оплачено. Зажигайте окно')}}}
 function showForm(){
  if((freeDay||Object.values(wins).some(w=>w.mine))&&!(draft&&draft.paid))return showPay();
  if(!draft)draft={img:'',pick:'',t:'',n:myName};mode='form';
  openView('Новое окно');
- vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Зажечь окно навсегда</h2><p class="hint">${draft.paid?'Оплачено (макет).':'Первое окно бесплатно.'} Новое окно появляется внизу. Чем больше «Помню», тем выше оно поднимается.</p>
+ vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Зажечь окно навсегда</h2><p class="hint">${draft.paid?'Оплачено.':'Первое окно бесплатно.'} Новое окно появляется внизу. Чем больше «Помню», тем выше оно поднимается.</p>
   <label class="drop" id="drop">${draft.img?`<img src="${esc(draft.img)}" alt="">`:'<span>Прикрепить фото или гифку</span>'}<input type="file" id="file" accept="image/*" aria-label="Фото или гифка"></label>
   <div class="strip" id="strip" aria-label="Готовые картинки">${BASE.map(b=>`<button type="button" data-k="${b.k}" aria-pressed="${draft.pick===b.k}" aria-label="Готовая картинка"><img src="${b.th}" alt="" loading="lazy"></button>`).join('')}</div>
   <form id="nf"><label for="nt">Что вспомнилось?<textarea id="nt" maxlength="280" required placeholder="В 2014-м после школы шли к Серёге играть в контру…">${esc(draft.t)}</textarea></label>
@@ -658,8 +664,8 @@ function showForm(){
   btn.disabled=true;btn.textContent='Зажигаем…';
   (async()=>{const row={device_id:dev,body:t,name:myName,tg_username:okU(me&&me.username)?me.username:null,stamp:st};
    if(dr.pick)row.base_key=dr.pick;else{const base=dev+'/'+Date.now(),th=await toBlob(dr.img,280,.72),full=dr.gif||await toBlob(dr.img,900,.8),ext=dr.gif?'gif':'jpg';await up(base+'.'+ext,full);await up(base+'_t.jpg',th);row.img_path=base+'.'+ext;row.thumb_path=base+'_t.jpg'}
-   const r=await api('/rest/v1/windows',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)}),w=fromRow(r[0]);w.cl=true;wins[w.id]=w;done(w.id)})()
-   .catch(err=>{btn.disabled=false;btn.textContent='Зажечь окно';toast(/too many/.test(err.message)?'Слишком много окон за час. Попробуйте позже':'Не получилось зажечь окно: нет связи с домом')})};
+   let r;for(let i=0;;i++){try{r=await api('/rest/v1/windows',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});break}catch(err){if(!/payment required/.test(err.message)||i>=5)throw err;await new Promise(z=>setTimeout(z,1500))}}const w=fromRow(r[0]);w.cl=true;wins[w.id]=w;done(w.id)})()
+   .catch(err=>{btn.disabled=false;btn.textContent='Зажечь окно';toast(/payment required/.test(err.message)?'Сначала оплатите окно':/too many/.test(err.message)?'Слишком много окон за час. Попробуйте позже':'Не получилось зажечь окно: нет связи с домом')})};
 }
 
 // ---- player ----
@@ -686,7 +692,7 @@ document.addEventListener('visibilitychange',()=>{if(!playing)return;if(document
 function showAbout(){mode='form';openView('О доме');
  vw.innerHTML=`<article class="post"><div class="pad nf about"><h2>Старый дом</h2>
   <p>Общий дом воспоминаний о том, как было раньше. В каждом окне чьё-то фото и пара строк.</p>
-  <p>Первое окно бесплатно и остаётся навсегда. Каждое следующее стоит ${P_WIN} ₽. «Помню» от других поднимает окно выше, верхний этаж со звёздочкой и есть тренд.</p>
+  <p>Первое окно бесплатно и остаётся навсегда. Каждое следующее стоит ${P_WIN} ${ST}. «Помню» от других поднимает окно выше, верхний этаж со звёздочкой и есть тренд.</p>
   <button class="vk wide" id="reintro" type="button">Показать заставку</button>
   <h3>Музыка</h3><div class="opts" id="trk">${LIST.map((t,i)=>`<button type="button" data-i="${i}"><span>${esc(t.name)}</span><b>${i===pi&&playing?'играет':'▶'}</b></button>`).join('')}</div>
   <h3>Фотографии в стартовых окнах</h3><ul><li>MarDe, CC BY 4.0. Wikimedia Commons, «Комнатная мята.jpg»</li><li>W.carter, CC0. Wikimedia Commons, «Window in fishing hut in Rixö boat club.jpg»</li><li>Ciara Ní Riain, CC BY-SA 4.0. Wikimedia Commons, «Yule goats in Christmas window.jpg»</li><li>Miriam Ramsay Holland, Public domain. Wikimedia Commons, «Miriam Ramsay Holland - f3ac9253aa.jpg»</li>${BASE.map(b=>`<li>${esc(b.by)}, ${esc(b.lic)}. Wikimedia Commons, «${esc(FILES[b.k]||b.k)}»</li>`).join('')}</ul></div></article>`;vw.scrollTop=0;
