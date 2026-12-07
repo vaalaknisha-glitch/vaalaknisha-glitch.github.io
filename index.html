@@ -143,7 +143,7 @@ a{color:var(--link);text-decoration:none}
   <section class="intro" id="intro" hidden><div>
     <h2>Старый дом</h2>
     <p>В каждом окне чьё-то воспоминание о том, как было раньше.</p>
-    <p class="sm">Зажги своё: час бесплатно. Чем больше людей нажмут «Помню», тем дольше оно горит.</p>
+    <p class="sm">Зажги своё: первое окно бесплатно и навсегда. Чем больше людей нажмут «Помню», тем выше этаж.</p>
     <button class="go" id="enter">Войти во двор</button>
   </div></section>
   <div class="toast" id="toast" hidden></div>
@@ -155,7 +155,7 @@ const $=id=>document.getElementById(id);
 const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
 const inTg=!!(tg&&tg.initData);
 const BOT='StaryDomBot',SITE='https://vaalaknisha-glitch.github.io/';
-const HOUR=3600e3,DAY=24*HOUR,BONUS=5*60e3,TOTAL=32,P_HOUR=25,P_DAY=150;
+const MINSLOTS=32,P_WIN=100,P_UP=50,P_TOP=300;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // ---- starter memories: free-licence photos from Wikimedia Commons ----
@@ -187,13 +187,14 @@ const p2=n=>String(n).padStart(2,'0');
 const stampOf=id=>`${p2(1+Math.floor(rnd(id*3)*28))}.${p2(1+Math.floor(rnd(id*5)*12))}.${2007+Math.floor(rnd(id*7)*8)}`;
 const now0=Date.now();
 const wins={};
-BASE.forEach((b,i)=>{const id=SLOTS[i];wins[id]={...b,id,st:stampOf(id),end:now0+(8+Math.floor(rnd(id)*50))*60e3,at:now0-(4+Math.floor(rnd(id+9)*50))*60e3,
+BASE.forEach((b,i)=>{const id=SLOTS[i];wins[id]={...b,id,st:stampOf(id),at:now0-(4+Math.floor(rnd(id+9)*50))*60e3,
   c:[0,1,2].slice(0,1+Math.floor(rnd(id+3)*3)).map(j=>{const t=TALK[Math.floor(rnd(id*7+j)*TALK.length)];return{n:t[0],t:t[1],at:now0-Math.floor(rnd(id+j)*40)*60e3}})}});
 const liked={};let myName='',freeDay='',sndOn=true,vol=12,seenIntro=false;
-try{const st=JSON.parse(localStorage.getItem('staryDom4')||'{}');Object.assign(liked,st.liked);myName=st.name||'';freeDay=st.freeDay||'';if(st.snd===false)sndOn=false;if(typeof st.vol==='number')vol=st.vol;seenIntro=!!st.intro;(st.mine||[]).forEach(m=>{if(m.end>Date.now())wins[m.id]=m})}catch(e){}
-const save=()=>{try{localStorage.setItem('staryDom4',JSON.stringify({liked,name:myName,freeDay,snd:sndOn,vol,intro:seenIntro,mine:Object.values(wins).filter(w=>w.mine&&(w.img||'').length<350000)}))}catch(e){}};
+try{const st=JSON.parse(localStorage.getItem('staryDom5')||'{}');Object.assign(liked,st.liked);myName=st.name||'';freeDay=st.usedFree?'1':'';if(st.snd===false)sndOn=false;if(typeof st.vol==='number')vol=st.vol;seenIntro=!!st.intro;(st.mine||[]).forEach(m=>{wins[m.id]=m})}catch(e){}
+const save=()=>{try{localStorage.setItem('staryDom5',JSON.stringify({liked,name:myName,usedFree:!!freeDay,snd:sndOn,vol,intro:seenIntro,mine:Object.values(wins).filter(w=>w.mine&&(w.img||'').length<350000)}))}catch(e){}};
 const me=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user||null;if(me)myName=me.first_name||myName;
-const today=()=>new Date().toDateString();
+const score=w=>w.l+(liked[w.id]?1:0)+(w.b||0);
+const ranked=()=>Object.values(wins).sort((x,y)=>score(y)-score(x)||x.at-y.at);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const plural=(n,a,b,c)=>{const d=n%10,h=n%100;return d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c};
 const clock=t=>{const d=new Date(t);return 'сегодня в '+p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -211,10 +212,10 @@ const noise=document.createElement('canvas');noise.width=noise.height=160;{const
 $('grain').style.backgroundImage=`url(${noise.toDataURL()})`;
 let rects=[],sel=0,L={};
 const rr=(c,x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fill()};
-function lay(){const W=scr.clientWidth||360,VH=scr.clientHeight||640,wide=W>=700,cols=wide?8:4,rows=TOTAL/cols;
- const pw=wide?Math.min(W*.92/cols,(VH-12)/6.85):(W-2*Math.max(8,W*.03))/cols,hw=pw*cols,hx=(W-hw)/2,fh=pw*.9,sky=Math.max(124,fh*1.55),roof=12,base=fh*1.25;
+function lay(){const W=scr.clientWidth||360,VH=scr.clientHeight||640,wide=W>=700,cols=wide?8:4,order=ranked(),total=Math.max(MINSLOTS,Math.ceil((order.length+4)/cols)*cols),rows=total/cols;
+ const pw=wide?Math.min(W*.92/cols,Math.max(84,(VH-12)/(rows*.9+3.25))):(W-2*Math.max(8,W*.03))/cols,hw=pw*cols,hx=(W-hw)/2,fh=pw*.9,sky=Math.max(124,fh*1.55),roof=12,base=fh*1.25;
  let grd=Math.max(64,pw*.7);const h0=sky+roof+rows*fh+base;if(h0+grd<VH)grd=VH-h0;
- return L={W,VH,wide,cols,rows,hx,hw,pw,fh,sky,roof,base,grd,H:h0+grd,ww:pw*.8,wh:pw*.6,k:pw/90,gy:h0,by:h0-base,top:sky+roof}}
+ return L={order,W,VH,wide,cols,rows,hx,hw,pw,fh,sky,roof,base,grd,H:h0+grd,ww:pw*.8,wh:pw*.6,k:pw/90,gy:h0,by:h0-base,top:sky+roof}}
 function tree(x,y,len,ang,w,d,seed){if(d>7||len<3)return;const x2=x+Math.cos(ang)*len,y2=y+Math.sin(ang)*len;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();
  const n=d<2?2:2+(rnd(seed)>.6?1:0);for(let i=0;i<n;i++)tree(x2,y2,len*(.66+rnd(seed+i)*.18),ang+(i-(n-1)/2)*.62+(rnd(seed*3+i)-.5)*.5,w*.68,d+1,seed*2+i+1)}
 const glow=(c,x,y,r,col)=>{const gr=c.createRadialGradient(x,y,1,x,y,r);gr.addColorStop(0,col);gr.addColorStop(1,col.replace(/[\d.]+\)$/,'0)'));c.globalCompositeOperation='lighter';c.fillStyle=gr;c.fillRect(x-r,y-r,r*2,r*2);c.globalCompositeOperation='source-over'};
@@ -275,7 +276,7 @@ function draw(){
  gr=g.createLinearGradient(0,top,0,by);gr.addColorStop(0,'rgba(0,0,0,.45)');gr.addColorStop(.25,'rgba(0,0,0,.08)');gr.addColorStop(1,'rgba(0,0,0,.2)');g.fillStyle=gr;g.fillRect(hx,top,hw,rows*fh);g.restore();
  // windows: lit ones glow and show a photo, free ones are all the same dark glass with a plus
  for(let f=0;f<rows;f++)for(let c=0;c<cols;c++){
-  const id=f*cols+c+1,px=hx+c*pw,py=top+(rows-1-f)*fh,x=px+(pw-ww)/2,y=py+fh*.12,w=wins[id];rects.push({id,x:px,y:py,w:pw,h:fh});
+  const slot=(rows-1-f)*cols+c,id=slot+1,px=hx+c*pw,py=top+(rows-1-f)*fh,x=px+(pw-ww)/2,y=py+fh*.12,w=L.order[slot];rects.push({win:w,x:px,y:py,w:pw,h:fh});
   gr=g.createLinearGradient(0,y+wh,0,py+fh);gr.addColorStop(0,'rgba(10,10,14,.4)');gr.addColorStop(1,'rgba(10,10,14,0)');g.fillStyle=gr;for(let i=0;i<3;i++)g.fillRect(x+ww*(.12+rnd(id*3+i)*.76),y+wh+3,1.5+rnd(id+i)*2,fh*.2);
   if(w)glow(g,x+ww/2,y+wh/2,pw*.95,'rgba(255,176,96,.26)');
   g.fillStyle='#0a0b10';g.fillRect(x-3,y-3,ww+6,wh+6);g.fillStyle=w?(w.mine?'#f0a44a':'#d6cfbd'):'#4d515c';g.fillRect(x-1,y-1,ww+2,wh+2);
@@ -297,7 +298,8 @@ function draw(){
   g.fillStyle='#b9b4a6';g.fillRect(x-4,y+wh+2,ww+8,3);g.fillStyle='rgba(240,245,255,.75)';g.fillRect(x-4,y+wh+.5,ww+8,1.6);g.fillStyle='rgba(0,0,0,.45)';g.fillRect(x-3,y+wh+5,ww+6,2);
   if(f>0&&(c%4===1||c%4===2))balcony(id,x,y+wh+5,ww,fh*.2,k);
   if(rnd(id*17)>.84){g.fillStyle='#b9bcc0';g.fillRect(x+ww+2,y+wh*.52,pw*.08,pw*.07);g.fillStyle='#7d8288';g.fillRect(x+ww+3,y+wh*.52+2,pw*.08-2,1)}
-  if(id===sel){g.strokeStyle='#f0a44a';g.lineWidth=2;g.strokeRect(x-4,y-4,ww+8,wh+8)}
+  if(w&&slot<cols){const r=7*k;g.fillStyle='#f0a44a';g.beginPath();g.arc(x+1,y+1,r,0,7);g.fill();g.fillStyle='#1d1203';g.font=`700 ${r*1.3}px Arial`;g.textAlign='center';g.textBaseline='middle';g.fillText('★',x+1,y+1.5)}
+  if(w&&w.id===sel){g.strokeStyle='#f0a44a';g.lineWidth=2;g.strokeRect(x-4,y-4,ww+8,wh+8)}
  }
  // roof with snow, antennas, wires, sign frame
  g.fillStyle='#0c0d13';g.fillRect(hx-5,sky,hw+10,roof);g.fillStyle='rgba(235,240,250,.82)';g.fillRect(hx-5,sky-1.5,hw+10,3);
@@ -369,7 +371,7 @@ function paintLive(t){
  a.fillStyle='rgba(235,240,252,.75)';for(const f of flakes){if(!calm){f.y+=f.v;if(f.y>1)f.y-=1}const x=(f.x+Math.sin(ph*.6+f.p)*.012)*W,y=f.y*H;a.globalAlpha=y>gy?.35:.75;a.fillRect(x,y,f.s,f.s)}a.globalAlpha=1;
 }
 if(!calm){let lastT=0;const loop=t=>{if(t-lastT>80&&!document.hidden){lastT=t;paintLive(t)}requestAnimationFrame(loop)};requestAnimationFrame(loop)}
-cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=rects.find(q=>x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h);if(!hit)return;hap();wins[hit.id]?showMemory(hit.id):showForm(hit.id)});
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=rects.find(q=>x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h);if(!hit)return;hap();hit.win?showMemory(hit.win.id):showForm()});
 
 // ---- opened window ----
 const view=$('view'),vw=$('vwrap');let cur=0,mode='';
@@ -378,7 +380,8 @@ function closeView(){view.hidden=true;cur=0;sel=0;mode='';draw();if(tg){try{tg.B
 $('vx').onclick=closeView;
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
 function hap(k){if(!tg||!tg.HapticFeedback)return;try{k?tg.HapticFeedback.notificationOccurred('success'):tg.HapticFeedback.selectionChanged()}catch(e){}}
-const litIds=()=>Object.keys(wins).map(Number).sort((x,y)=>x-y);
+const litIds=()=>ranked().map(w=>w.id);
+const place=w=>{const r=ranked().indexOf(w),fl=L.rows-Math.floor(r/L.cols);return `Этаж ${fl} из ${L.rows}${r<L.cols?', в тренде':''}. Каждое «Помню» поднимает окно выше.`};
 function step(d){const ids=litIds();if(ids.length<2)return;const i=ids.indexOf(cur),nx=ids[(i+d+ids.length)%ids.length],p=vw.querySelector('.post');if(p)p.classList.add(d>0?'out-l':'out-r');setTimeout(()=>showMemory(nx,d),150)}
 const CHEV=d=>`<svg viewBox="0 0 16 16"><path d="${d<0?'M10 3 5 8l5 5':'M6 3l5 5-5 5'}"/></svg>`;
 function showMemory(id,dir,justLiked){
@@ -390,21 +393,21 @@ function showMemory(id,dir,justLiked){
    ${w.by?`<a class="credit" href="https://commons.wikimedia.org/wiki/Special:Search?search=${encodeURIComponent(w.by)}" target="_blank" rel="noopener">Фото: ${esc(w.by)}, ${esc(w.lic)}</a>`:''}<span class="stamp">${w.st||''}</span></div>
   <div class="pad"><div class="who">${ava(w.n)}<div><b>${name}</b><div class="when">${clock(w.at)}</div></div></div>
    <p class="txt">${esc(w.t)}</p>
-   <p class="burn">Свет горит ещё <b id="tm">${left(w.end-Date.now())}</b>. Каждое «Помню» добавляет 5 минут.</p>
-   ${w.mine?`<div class="more"><button id="x1">+1 час · ${P_HOUR} ⭐</button><button id="x24">+сутки · ${P_DAY} ⭐</button></div>`:''}
-   <div class="act"><button id="share">Поделиться</button><button class="rep" id="rep">Пожаловаться</button><button class="like" id="like" aria-pressed="${on}">Помню <svg viewBox="0 0 16 14"><path d="M8 13.5 1.6 7.3a3.7 3.7 0 0 1 5.2-5.2L8 3.3l1.2-1.2a3.7 3.7 0 0 1 5.2 5.2z"/></svg> <span>${w.l+(on?1:0)}</span>${justLiked?'<i class="plus">+5 минут</i>':''}</button></div><div id="repBox"></div></div>
+   <p class="burn">${place(w)}</p>
+   ${w.mine?`<div class="more"><button id="x1">Этажом выше · ${P_UP} ₽</button><button id="x24">В тренд · ${P_TOP} ₽</button></div>`:''}
+   <div class="act"><button id="share">Поделиться</button><button class="rep" id="rep">Пожаловаться</button><button class="like" id="like" aria-pressed="${on}">Помню <svg viewBox="0 0 16 14"><path d="M8 13.5 1.6 7.3a3.7 3.7 0 0 1 5.2-5.2L8 3.3l1.2-1.2a3.7 3.7 0 0 1 5.2 5.2z"/></svg> <span>${w.l+(on?1:0)}</span>${justLiked?'<i class="plus">выше ↑</i>':''}</button></div><div id="repBox"></div></div>
   <div class="cms"><div id="cl">${w.c.map(c=>`<div class="cm">${ava(c.n,1)}<p><b>${esc(c.n)}</b> ${esc(c.t)}<span class="when">${clock(c.at)}</span></p></div>`).join('')}</div>
    <form class="cform" id="cf"><input id="ci" maxlength="140" autocomplete="off" placeholder="Комментировать…" aria-label="Комментарий"><button class="vk">Отправить</button></form></div></article>`;
  if(!justLiked)vw.scrollTop=0;requestAnimationFrame(()=>{const p=vw.querySelector('.post');p&&p.classList.remove('out-l','out-r')});
  $('pv').onclick=()=>step(-1);$('nx').onclick=()=>step(1);
- $('like').onclick=()=>{liked[id]=!liked[id];w.end+=liked[id]?BONUS:-BONUS;save();hap();const sc=vw.scrollTop;showMemory(id,0,liked[id]);vw.scrollTop=sc};
+ $('like').onclick=()=>{liked[id]=!liked[id];save();hap();const sc=vw.scrollTop;showMemory(id,0,liked[id]);vw.scrollTop=sc};
  $('share').onclick=()=>share(id);
  const tl=vw.querySelector('[data-tg]');if(tl&&inTg)tl.onclick=e=>{e.preventDefault();try{tg.openTelegramLink('https://t.me/'+tl.dataset.tg)}catch(_){}};
- if(w.mine){$('x1').onclick=()=>extend(id,HOUR,P_HOUR);$('x24').onclick=()=>extend(id,DAY,P_DAY)}
+ if(w.mine){$('x1').onclick=()=>boost(id,0);$('x24').onclick=()=>boost(id,1)}
  $('rep').onclick=()=>{$('repBox').innerHTML=`<div class="reasons">${['Политика или война','Мат и оскорбления','Чужие личные данные','Реклама','Другое'].map(r=>`<button type="button">${r}</button>`).join('')}</div>`;$('repBox').onclick=e=>{if(e.target.closest('button')){$('repBox').innerHTML='';toast('Жалоба принята (в макете никуда не уходит)')}}};
  $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;w.c.push({n:myName||'Гость',t,at:Date.now()});save();showMemory(id,0,false);vw.scrollTop=vw.scrollHeight};
 }
-function extend(id,ms,price){wins[id].end+=ms;save();hap(1);showMemory(id);toast(`Продлено. В макете ${price} ⭐ не списаны`)}
+function boost(id,top){const w=wins[id],o=ranked(),r=o.indexOf(w),t=o[top?0:Math.max(0,r-L.cols)];if(t===w){toast('Это окно уже на самом верху');return}w.b=(w.b||0)+score(t)-score(w)+1;save();hap(1);showMemory(id);scr.scrollTop=0;toast(`Окно поднялось. В макете ${top?P_TOP:P_UP} ₽ не списаны`)}
 function share(id){const w=wins[id],text='Смотри, какое окно горит в «Старом доме»';
  // a page per starter photo carries the picture for the link preview; own uploads fall back to the bot link
  const url=w.k?`${SITE}w/${w.k}.html`:`https://t.me/${BOT}?startapp=w${id}`;
@@ -414,20 +417,18 @@ function share(id){const w=wins[id],text='Смотри, какое окно го
  vw.addEventListener('pointerup',e=>{if(!act)return;act=false;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.6)step(dx<0?1:-1)});
  addEventListener('keydown',e=>{if(view.hidden)return;if(e.key==='Escape')closeView();if(mode==='mem'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}})}
 
-// ---- lighting your own window: the first one each day is free ----
+// ---- your own window: the first is free and stays forever, each next one is paid ----
 let draft=null;
-function freeId(){const f=[];for(let i=1;i<=TOTAL;i++)if(!wins[i])f.push(i);return f.length?f[Math.floor(Math.random()*f.length)]:0}
-function showPay(id){sel=id;mode='form';draw();openView('Ещё одно окно');
- vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Бесплатное окно уже горит</h2><p class="hint">Одно окно в день бесплатно. Ещё одно можно зажечь за звёзды Телеграма.</p>
-  <div class="opts"><button data-d="${HOUR}"><span>Окно на час</span><b>${P_HOUR} ⭐</b></button><button data-d="${DAY}"><span>Окно на сутки</span><b>${P_DAY} ⭐</b></button></div>
-  <p class="hint">Это макет: звёзды не списываются, окно загорится сразу.</p></div></article>`;
- vw.querySelector('.opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;draft={id,img:'',pick:'',t:'',n:myName,dur:+b.dataset.d,paid:true};showForm(id)}}
-function showForm(id){
- if(!id){toast('Сейчас горят все окна. Загляните чуть позже');return}
- if(freeDay===today()&&!(draft&&draft.paid&&draft.id===id))return showPay(id);
- if(!draft||draft.id!==id)draft={id,img:'',pick:'',t:'',n:myName,dur:HOUR};sel=id;mode='form';draw();
- openView('Свободное окно');
- vw.innerHTML=`<article class="post"><div class="pad nf"><h2>${draft.dur>HOUR?'Зажечь окно на сутки':'Зажечь окно на час'}</h2><p class="hint">${draft.paid?'Оплачено звёздами (макет).':'Первое окно за день бесплатно.'} Каждое «Помню» от других продлевает свет на 5 минут.</p>
+function showPay(){mode='form';openView('Ещё одно окно');
+ vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Ещё одно окно</h2><p class="hint">Первое окно бесплатное и остаётся в доме навсегда. Каждое следующее стоит ${P_WIN} ₽, оплата звёздами Телеграма.</p>
+  <div class="opts"><button id="buy"><span>Окно навсегда</span><b>${P_WIN} ₽</b></button></div>
+  <p class="hint">Это макет: деньги не списываются.</p></div></article>`;
+ $('buy').onclick=()=>{draft={img:'',pick:'',t:'',n:myName,paid:true};showForm()}}
+function showForm(){
+ if(freeDay&&!(draft&&draft.paid))return showPay();
+ if(!draft)draft={img:'',pick:'',t:'',n:myName};mode='form';
+ openView('Новое окно');
+ vw.innerHTML=`<article class="post"><div class="pad nf"><h2>Зажечь окно навсегда</h2><p class="hint">${draft.paid?'Оплачено (макет).':'Первое окно бесплатно.'} Новое окно появляется внизу. Чем больше «Помню», тем выше оно поднимается.</p>
   <label class="drop" id="drop">${draft.img?`<img src="${draft.img}" alt="">`:'<span>Прикрепить фото или гифку</span>'}<input type="file" id="file" accept="image/*" aria-label="Фото или гифка"></label>
   <div class="strip" id="strip" aria-label="Готовые картинки">${BASE.map(b=>`<button type="button" data-k="${b.k}" aria-pressed="${draft.pick===b.k}" aria-label="Готовая картинка"><img src="${b.img}" alt="" loading="lazy"></button>`).join('')}</div>
   <form id="nf"><label for="nt">Что вспомнилось?<textarea id="nt" maxlength="280" required placeholder="В 2014-м после школы шли к Серёге играть в контру…">${esc(draft.t)}</textarea></label>
@@ -435,18 +436,14 @@ function showForm(id){
    <button class="vk wide amber">Зажечь окно</button></form></div></article>`;
  vw.scrollTop=0;
  const keep=()=>{draft.t=$('nt').value;draft.n=$('nn').value};
- $('strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;keep();const k=BASE.find(x=>x.k===b.dataset.k);draft.pick=k.k;draft.img=k.img;draft.by=k.by;draft.lic=k.lic;const sc=vw.scrollTop;showForm(id);vw.scrollTop=sc};
+ $('strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;keep();const k=BASE.find(x=>x.k===b.dataset.k);draft.pick=k.k;draft.img=k.img;draft.by=k.by;draft.lic=k.lic;const sc=vw.scrollTop;showForm();vw.scrollTop=sc};
  $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;keep();if(f.size>5*1048576){toast('Файл больше 5 МБ. Выберите поменьше');return}
-  const rd=new FileReader();rd.onload=()=>{const fin=src=>{draft.img=src;draft.pick='';draft.by='';showForm(id)};if(f.type==='image/gif')return fin(rd.result);
+  const rd=new FileReader();rd.onload=()=>{const fin=src=>{draft.img=src;draft.pick='';draft.by='';showForm()};if(f.type==='image/gif')return fin(rd.result);
    const im=new Image();im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);fin(c.toDataURL('image/jpeg',.78))};im.src=rd.result};rd.readAsDataURL(f)};
  $('nf').onsubmit=e=>{e.preventDefault();keep();const t=draft.t.trim();if(!t)return;if(!draft.img){toast('Добавьте фото или выберите готовую картинку');return}
-  myName=draft.n.trim()||'Без подписи';const d=new Date();if(!draft.paid)freeDay=today();
-  wins[id]={id,k:draft.pick,img:draft.img,t,n:myName,u:me&&me.username||'',l:0,by:draft.by||'',lic:draft.lic||'',st:`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`,end:Date.now()+draft.dur,at:Date.now(),c:[],mine:true};draft=null;save();hap(1);showMemory(id);toast('Свет в вашем окне горит')};
+  myName=draft.n.trim()||'Без подписи';const d=new Date(),id=Date.now();if(!draft.paid)freeDay='1';
+  wins[id]={id,k:draft.pick,img:draft.img,t,n:myName,u:me&&me.username||'',l:0,by:draft.by||'',lic:draft.lic||'',st:`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`,at:id,c:[],mine:true};draft=null;save();hap(1);showMemory(id);scr.scrollTop=scr.scrollHeight;toast('Окно ваше навсегда')};
 }
-
-// ---- time: a window goes dark when its light runs out ----
-setInterval(()=>{const t=Date.now();let gone=false;for(const id in wins)if(wins[id].end<=t){delete wins[id];gone=true;if(+id===cur){closeView();toast('Это окно только что погасло')}}
- if(gone){save();draw()}const el=document.getElementById('tm');if(el&&wins[cur])el.textContent=left(wins[cur].end-t)},1000);
 
 // ---- quiet post-punk, synthesised on the spot; three pieces take turns ----
 const N=(n,o)=>440*Math.pow(2,(n-9)/12+(o-4));
@@ -482,10 +479,10 @@ $('vol').oninput=e=>{vol=+e.target.value;setVol();if(vol>0&&!playing){unlocked=t
 document.addEventListener('visibilitychange',()=>{if(!playing)return;if(document.hidden){clearInterval(timer);ac.suspend()}else{ac.resume();nextT=ac.currentTime+.08;clearInterval(timer);timer=setInterval(sched,50)}});
 
 // ---- Telegram shell ----
-$('take').onclick=()=>showForm(freeId());
+$('take').onclick=()=>showForm();
 if(tg){try{tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#0b0d16');tg.setBackgroundColor&&tg.setBackgroundColor('#0b0d16');tg.setBottomBarColor&&tg.setBottomBarColor('#0b0d16');tg.disableVerticalSwipes&&tg.disableVerticalSwipes();
  tg.BackButton.onClick(closeView);
- if(inTg){$('dock').hidden=true;tg.MainButton.setParams({text:'Зажечь своё окно',color:'#f0a44a',text_color:'#1d1203'});tg.MainButton.onClick(()=>showForm(freeId()));tg.MainButton.show();
+ if(inTg){$('dock').hidden=true;tg.MainButton.setParams({text:'Зажечь своё окно',color:'#f0a44a',text_color:'#1d1203'});tg.MainButton.onClick(()=>showForm());tg.MainButton.show();
   if(['tdesktop','macos','weba','webk','web'].includes(tg.platform)&&tg.requestFullscreen&&tg.isVersionAtLeast&&tg.isVersionAtLeast('8.0')){$('fs').hidden=false;$('fs').onclick=()=>{try{tg.isFullscreen?tg.exitFullscreen():tg.requestFullscreen()}catch(e){}}}}
  ['viewportChanged','fullscreenChanged','safeAreaChanged','contentSafeAreaChanged'].forEach(ev=>tg.onEvent&&tg.onEvent(ev,()=>draw()))}catch(e){}}
 else if(document.documentElement.requestFullscreen&&matchMedia('(min-width:700px)').matches){$('fs').hidden=false;$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
