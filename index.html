@@ -682,7 +682,7 @@ function showForm(){
 }
 
 // ---- player ----
-const LIST=[['nostalgia','Nostalgia Post-Punk'],['mystic','Mystic Song'],['concrete','Concrete Prayers'],['echos','Echos dans la nuit']].map(f=>({f:'music/'+f[0]+'.mp3',name:f[1]}));
+const LIST=[['concrete','Concrete Prayers'],['nostalgia','Nostalgia Post-Punk'],['mystic','Mystic Song'],['echos','Echos dans la nuit']].map(f=>({f:'music/'+f[0]+'.mp3',name:f[1]}));
 let playing=false,pi=0,unlocked=false,swapping=false,au=null,auK=0,auT=0;
 const bc=window.BroadcastChannel?new BroadcastChannel('starydom-music'):null;if(bc)bc.onmessage=()=>{if(playing)music(false)};
 const setVol=()=>{if(au)au.volume=Math.min(1,Math.pow(vol/100,1.4)*1.15*auK)};
