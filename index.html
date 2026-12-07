@@ -219,13 +219,13 @@ const BASE=[
 ].map(a=>({k:a[0],img:'img/'+a[0]+'.jpg',th:'th/'+a[0]+'.jpg',t:a[1],n:a[2],l:a[3],by:a[4],lic:a[5]}));
 const SLOTS=[2,3,5,8,9,11,12,14,15,17,18,20,22,23,25,26,28,30,31,33,34,36,37,39];
 const FILES={"console":"Dendy Junior with cart and joypads.jpg","nokia":"Nokia 3310 phone.jpg","bbq":"Schaschlik aus Schweinenacken auf dem Mangal-Grill.JPEG","beach":"Центральный пляж курорта Анапа.jpg","club":"Dashing 90s in Russia 11.jpg","tetris":"Тетрис.jpg","kiosk":"Kiosk at Pushkinskaya Street in Saint Petersburg.jpg","olivier":"Ensalada rusa argentina.JPG","bus":"GAZel-Marshrutka of Piteravto in Tosno.jpg","dacha":"Dacha - panoramio.jpg","class":"34 кабинет.jpg","tapes":"2023 Kaseta magnetofonowa i minikaseta (1).jpg","train":"Platzkart (Unsplash).jpg","yard":"Двор 535-й школы.jpg","carpet":"Бухара, тим Абдулла-хана, ковёр.jpg","elka":"Новогодняя ёлка 2015 год.jpg","lada":"Lada 2107 aka Lada Riva October 1995 1452cc.jpg","snow":"Буда-двор.jpg","garages":"VAZ-2107 in Tsaghkadzor.jpg","slush":"Moscow marshrutka ах985 77 2007-03-¹.jpg","path":"Suvorov Street (Korolyov) 003.jpg","lada2":"Vaz 2107.jpg","night":"Moscow, Ogorodny Proezd near Ulitsa Milashenkova monorail station (25983213741).jpg","play":"Cooperative street 12 14 (Korolyov) 002.jpg"};
-const TALK=[['Лёха','жиза'],['Марина','у нас так же было'],['Тимур','эх, верните мне мой 2007'],['Оля','ааа, я это помню!'],['Саня','классика'],['Катя','аж запах вспомнила'],['Дима','лучшее время'],['Вадик','плюсую'],['Света','до слёз'],['Рома','у меня такой же был']];
 const rnd=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
 const p2=n=>String(n).padStart(2,'0');
 const stampOf=id=>`${p2(1+Math.floor(rnd(id*3)*28))}.${p2(1+Math.floor(rnd(id*5)*12))}.${2007+Math.floor(rnd(id*7)*8)}`;
 const now0=Date.now();
 const wins={};
-const examples=id=>[0,1,2].slice(0,1+Math.floor(rnd(id+3)*3)).map(j=>{const t=TALK[(Math.floor(rnd(id*7)*TALK.length)+j*3)%TALK.length];return{n:t[0],t:t[1],at:now0-Math.floor(rnd(id+j)*40+1)*60e3,ex:true}});
+// no made-up comments: every comment in the house is written by a real person
+const examples=()=>[];
 const byTime=c=>c.slice().sort((a,b)=>a.at-b.at);
 BASE.forEach((b,i)=>{const id=SLOTS[i];wins[id]={...b,id,st:stampOf(id),at:now0-(4+Math.floor(rnd(id+9)*50))*60e3,c:examples(id)}});
 const liked={};let myName='',freeDay='',sndOn=true,vol=12,seenIntro=false;
