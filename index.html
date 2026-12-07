@@ -83,6 +83,7 @@ a{color:var(--link);text-decoration:none}
 .post{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:14px;transition:transform .18s ease-out,opacity .18s}
 .post.out-l{transform:translateX(-40px);opacity:0}.post.out-r{transform:translateX(40px);opacity:0}
 .ph{position:relative;background:#000;aspect-ratio:4/3;max-height:52vh;width:100%;overflow:hidden}
+.ph{background:#0b0d16}
 .ph img{display:block;width:100%;height:100%;object-fit:cover;filter:sepia(.3) saturate(.78) contrast(1.08) brightness(.96)}
 .ph::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(110% 90% at 50% 45%,transparent 50%,#0000008c 100%),linear-gradient(115deg,#ff8a3c2e 0%,transparent 30%)}
 .nav{position:absolute;top:50%;z-index:1;width:38px;height:38px;margin-top:-19px;border-radius:50%;background:#0b0d16a6;border:1px solid #ffffff38;display:grid;place-items:center}
@@ -253,6 +254,7 @@ const ava=(n,s)=>`<span class="ava${s?' s':''}" style="background:${hue(n)}">${e
 // ---- images ----
 const pics={};let redrawQ=0;
 const need=w=>{const src=w.th||w.img;if(pics[w.id]&&pics[w.id].src0===src)return pics[w.id];const im=new Image();im.src0=src;im.onload=()=>{clearTimeout(redrawQ);redrawQ=setTimeout(draw,200)};im.src=src;return pics[w.id]=im};
+const INT=['w_sill','w_lace','w_night','w_geran'].map(n=>{const im=new Image();im.onload=()=>{clearTimeout(redrawQ);redrawQ=setTimeout(draw,200)};im.src='img/'+n+'.jpg';return im});
 const rug=new Image();rug.onload=()=>{clearTimeout(redrawQ);redrawQ=setTimeout(draw,200)};rug.src='img/rug.jpg';
 const coarse=matchMedia('(pointer:coarse)').matches,TXT='СТАРЫЙ ДОМ',CS=['#ff5a48','#f0a44a','#5ad17a','#5aa8ff','#ff7ac8','#ffe9b0'];let signSpr=null,bulbs=[];
 const star=(c,cx,cy,r)=>{c.beginPath();for(let i=0;i<10;i++){const an=-Math.PI/2+i*Math.PI/5,rr2=i%2?r*.45:r;c.lineTo(cx+Math.cos(an)*rr2,cy+Math.sin(an)*rr2)}c.closePath();c.fill()};
@@ -291,7 +293,15 @@ function sash(id,x,y,w,h,k,col,lit){const t=hv(id*3+1,4),b=Math.max(1.6,2.3*k)*(
  if(t===2){bar(x+w*.64-b/2,y,b,h);bar(x+w*.64,y+h*.26-b*.4,w*.36,b*.8)}
  if(t===3){bar(x+w*.5-b/2,y,b,h);g.fillStyle='#e4e4e0';g.fillRect(x+w*.5+b*.9,y+h*.5,1.3*k,5*k)}
  g.globalAlpha=1}
+const CROP=[[0,0,1,1],[.3,.16,.4,.42],[0,0,1,1],[.15,.05,.7,.75]];
+function inside(im,x,y,w,h,id,dim,tint){if(!im.complete||!im.naturalWidth)return;const c=CROP[INT.indexOf(im)]||[0,0,1,1],IW=im.naturalWidth*c[2],IH=im.naturalHeight*c[3],r=Math.max(w/IW,h/IH)*(1.05+rnd(id)*.25),sw=w/r,sh=h/r,sx=im.naturalWidth*c[0]+(IW-sw)*rnd(id*3),sy=im.naturalHeight*c[1]+(IH-sh)*rnd(id*5);
+ try{g.filter='blur(.4px) saturate(.75)'}catch(e){}g.drawImage(im,sx,sy,sw,sh,x,y,w,h);try{g.filter='none'}catch(e){}g.fillStyle=tint;g.fillRect(x,y,w,h);g.fillStyle=`rgba(6,9,18,${dim})`;g.fillRect(x,y,w,h)}
 function decorDark(id,x,y,w,h,k){const v=hv(id*7+3,9);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+ if(v===2)inside(INT[1],x,y,w,h,id,.62,'rgba(255,190,120,.1)');
+ if(v===3)inside(INT[0],x,y,w,h,id,.58,'rgba(90,130,200,.14)');
+ if(v===4)inside(INT[3],x,y,w,h,id,.5,'rgba(255,170,110,.1)');
+ if(v===7)inside(INT[2],x,y,w,h,id,.35,'rgba(255,170,90,.12)');
+ if(v===2||v===3||v===4||v===7){const gr=g.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,'rgba(255,255,255,.08)');gr.addColorStop(.5,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x,y,w,h);g.restore();return}
  if(v===1){flake(x+w*.2,y+h*.3,h*.17);flake(x+w*.8,y+h*.26,h*.12);flake(x+w*.76,y+h*.74,h*.15);flake(x+w*.2,y+h*.78,h*.1)}
  if(v===2){[[0,.36],[.64,.36]].forEach(([q,cw])=>{const gr=g.createLinearGradient(x+w*q,0,x+w*(q+cw),0);for(let i=0;i<=8;i++)gr.addColorStop(i/8,i%2?'#3d3654':'#272338');g.fillStyle=gr;g.fillRect(x+w*q,y,w*cw,h)});g.fillStyle='#4a4266';g.fillRect(x,y,w,h*.07)}
  if(v===3){pot(x+w*.14,y+h,h*.36,'#c8463a');pot(x+w*.32,y+h,h*.28,'#e3a8c0');pot(x+w*.86,y+h,h*.3,null)}
@@ -305,9 +315,7 @@ function decorDark(id,x,y,w,h,k){const v=hv(id*7+3,9);g.save();g.beginPath();g.r
 function decorLit(id,x,y,w,h,k){const v=hv(id*13+5,7);g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
  if(v===1){flake(x+w*.13,y+h*.2,h*.11);flake(x+w*.9,y+h*.16,h*.08)}
  if(v===2){g.strokeStyle='#b8d8c4';g.lineWidth=1.3*k;g.beginPath();for(let i=0;i<=14;i++){const px=x+w*i/14,py=y+h*.04+(i%2?h*.06:0);i?g.lineTo(px,py):g.moveTo(px,py)}g.stroke()}
- if(v===3)pot(x+w*.1,y+h,h*.27,'#c8463a');
  if(v===4){g.strokeStyle='#30333c';g.lineWidth=.8;g.beginPath();g.moveTo(x+w*.88,y);g.lineTo(x+w*.88,y+h*.12);g.stroke();g.fillStyle='#ffcf5a';star(g,x+w*.88,y+h*.2,h*.09)}
- if(v===5)sillCat(x+w*.9,y+h,h*.26);
  g.restore()}
 function balcony(id,x,bY,w,R,k){const u=R*.7;
  const col=['#56636f','#6a6658','#70554a','#4b6259','#7c786d'][Math.floor(rnd(id*11)*5)],v=Math.floor(rnd(id*23)*6),X=x-8*k,Wd=w+16*k,ln=(...p)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()};
@@ -579,14 +587,14 @@ const clean=t=>LINK.test(t)?'Ссылки и контакты здесь не п
 let lastC=0,lastT='';
 const litIds=()=>ranked().map(w=>w.id);
 const place=w=>{const r=ranked().indexOf(w),fl=L.rows-Math.floor(r/L.cols);return `Этаж ${fl} из ${L.rows}${r<L.cols?', в тренде':''}. Каждое «Помню» поднимает окно выше.`};
-function step(d){const ids=litIds();if(ids.length<2)return;const i=ids.indexOf(cur),nx=ids[(i+d+ids.length)%ids.length],p=vw.querySelector('.post');if(p)p.classList.add(d>0?'out-l':'out-r');setTimeout(()=>showMemory(nx,d),150)}
+function step(d){const ids=litIds();if(ids.length<2)return;const i=ids.indexOf(cur),nx=ids[(i+d+ids.length)%ids.length],p=vw.querySelector('.post');if(p)p.classList.add(d>0?'out-l':'out-r');setTimeout(()=>showMemory(nx,d),90)}
 const CHEV=d=>`<svg viewBox="0 0 16 16"><path d="${d<0?'M10 3 5 8l5 5':'M6 3l5 5-5 5'}"/></svg>`;
 function showMemory(id,dir,justLiked){
  const w=wins[id];if(!w)return;cur=id;sel=id;mode='mem';draw();const on=!!liked[id],ids=litIds();
  openView(`Окно ${ids.indexOf(id)+1} из ${ids.length}`);
  const name=okU(w.u)?`<a href="https://t.me/${esc(w.u)}" data-tg="${esc(w.u)}">${esc(w.n)}</a>`:esc(w.n);
  vw.innerHTML=`<article class="post ${dir?(dir>0?'out-r':'out-l'):''}">
-  <div class="ph"><img src="${esc(w.img)}" alt="" draggable="false"><button class="nav l" id="pv" aria-label="Предыдущее окно">${CHEV(-1)}</button><button class="nav r" id="nx" aria-label="Следующее окно">${CHEV(1)}</button>
+  <div class="ph"><img id="phi" src="${esc(w.th||w.img)}" alt="" draggable="false"><button class="nav l" id="pv" aria-label="Предыдущее окно">${CHEV(-1)}</button><button class="nav r" id="nx" aria-label="Следующее окно">${CHEV(1)}</button>
    <span class="stamp">${esc(w.st||'')}</span></div>
   <div class="pad"><div class="who">${ava(w.n)}<div><b>${name}</b><div class="when">${clock(w.at)}</div></div></div>
    <p class="txt">${esc(w.t)}</p>
@@ -595,6 +603,7 @@ function showMemory(id,dir,justLiked){
   <div class="cms"><div id="cl">${w.c.map(c=>`<div class="cm">${ava(c.n,1)}<p><b>${okU(c.u)?`<a href="https://t.me/${esc(c.u)}" data-tg="${esc(c.u)}">${esc(c.n)}</a>`:esc(c.n)}</b> ${esc(c.t)}<span class="when">${clock(c.at)}</span></p></div>`).join('')}</div>
    <form class="cform" id="cf"><input id="ci" maxlength="140" autocomplete="off" placeholder="Комментировать…" aria-label="Комментарий"><button class="vk">Отправить</button></form></div></article>`;
  if(!justLiked)vw.scrollTop=0;requestAnimationFrame(()=>{const p=vw.querySelector('.post');p&&p.classList.remove('out-l','out-r')});
+ {const im=$('phi'),full=new Image();full.onload=()=>{if(cur===id&&im.isConnected)im.src=w.img};full.src=w.img;const ids2=litIds(),i2=ids2.indexOf(id);[ids2[(i2+1)%ids2.length],ids2[(i2-1+ids2.length)%ids2.length]].forEach(n=>{const o=wins[n];if(o){new Image().src=o.th||o.img;new Image().src=o.img}})}
  $('pv').onclick=()=>step(-1);$('nx').onclick=()=>step(1);
  if(online&&!w.cl){w.cl=true;api('/rest/v1/comments?select=name,tg_username,body,created_at&window_id=eq.'+id+'&order=created_at').then(rows=>{w.c=(rows||[]).map(r=>({n:r.name,u:r.tg_username||'',t:r.body,at:Date.parse(r.created_at)}));if(cur===id&&mode==='mem'&&w.c.length){const sc=vw.scrollTop;showMemory(id,0,false);vw.scrollTop=sc}}).catch(()=>{w.cl=false})}
  $('like').onclick=()=>{const was=!!liked[id];liked[id]=!was;w.l=Math.max(0,w.l+(was?-1:1));hap();const sc=vw.scrollTop;showMemory(id,0,!was);vw.scrollTop=sc;
@@ -680,7 +689,7 @@ function showAbout(){mode='form';openView('О доме');
   <p>Первое окно бесплатно и остаётся навсегда. Каждое следующее стоит ${P_WIN} ₽. «Помню» от других поднимает окно выше, верхний этаж со звёздочкой и есть тренд.</p>
   <button class="vk wide" id="reintro" type="button">Показать заставку</button>
   <h3>Музыка</h3><div class="opts" id="trk">${LIST.map((t,i)=>`<button type="button" data-i="${i}"><span>${esc(t.name)}</span><b>${i===pi&&playing?'играет':'▶'}</b></button>`).join('')}</div>
-  <h3>Фотографии в стартовых окнах</h3><ul>${BASE.map(b=>`<li>${esc(b.by)}, ${esc(b.lic)}. Wikimedia Commons, «${esc(FILES[b.k]||b.k)}»</li>`).join('')}</ul></div></article>`;vw.scrollTop=0;
+  <h3>Фотографии в стартовых окнах</h3><ul><li>MarDe, CC BY 4.0. Wikimedia Commons, «Комнатная мята.jpg»</li><li>W.carter, CC0. Wikimedia Commons, «Window in fishing hut in Rixö boat club.jpg»</li><li>Ciara Ní Riain, CC BY-SA 4.0. Wikimedia Commons, «Yule goats in Christmas window.jpg»</li><li>Miriam Ramsay Holland, Public domain. Wikimedia Commons, «Miriam Ramsay Holland - f3ac9253aa.jpg»</li>${BASE.map(b=>`<li>${esc(b.by)}, ${esc(b.lic)}. Wikimedia Commons, «${esc(FILES[b.k]||b.k)}»</li>`).join('')}</ul></div></article>`;vw.scrollTop=0;
  $('reintro').onclick=()=>{closeView();$('intro').hidden=false};
  $('trk').onclick=e=>{const b=e.target.closest('button');if(!b)return;unlocked=true;sndOn=true;save();const i=+b.dataset.i;if(playing)go(0,true,i);else{pi=i;music(true);toast('♪ '+LIST[i].name)}setTimeout(()=>{if(mode==='form'&&$('trk'))showAbout()},1500)}}
 $('about').onclick=showAbout;
