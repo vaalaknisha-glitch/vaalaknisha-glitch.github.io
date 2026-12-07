@@ -47,7 +47,14 @@ a{color:var(--link);text-decoration:none}
 .ico{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--dim)}
 .ico[aria-pressed=true]{color:var(--lamp)}
 .ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#vol{width:84px;height:34px;margin:0 6px 0 0;background:none;accent-color:var(--lamp);cursor:pointer}
+#vol{width:72px;height:34px;margin:0 6px 0 0;background:none;accent-color:var(--lamp);cursor:pointer}
+.jump{position:absolute;z-index:4;right:var(--side-r);bottom:calc(84px + var(--inset-b));display:grid;gap:8px}
+.in-tg .jump{bottom:calc(16px + var(--inset-b))}
+.jump button{width:40px;height:40px;border-radius:50%;background:#0b0d16b8;border:1px solid var(--line);color:var(--lamp);font-size:18px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.about h3{margin:14px 0 6px;font:600 15px/1.2 var(--head);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.about p{margin:0 0 8px;font-size:14px}
+.about li{font-size:12px;color:var(--dim);margin-bottom:5px;overflow-wrap:anywhere}
+.about ul{margin:0;padding-left:18px}
 .dock{flex:none;position:relative;z-index:3;padding:10px var(--side-r) calc(12px + var(--inset-b)) var(--side-l);background:var(--night);border-top:1px solid var(--line)}
 .go{display:block;width:100%;max-width:520px;margin:0 auto;min-height:48px;border-radius:10px;background:var(--lamp);color:#1d1203;font:600 17px/1 var(--head);letter-spacing:.08em;text-transform:uppercase}
 .go:active{background:#d98f3a}
@@ -133,8 +140,11 @@ a{color:var(--link);text-decoration:none}
   <div class="ctl">
     <button class="ico" id="snd" aria-pressed="false" aria-label="Музыка"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button>
     <input type="range" id="vol" min="0" max="100" step="1" value="12" aria-label="Громкость">
+    <button class="ico" id="nxt" aria-label="Следующий трек"><svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18 5v14"/></svg></button>
+    <button class="ico" id="about" aria-label="О доме"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
     <button class="ico" id="fs" hidden aria-label="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
+  <div class="jump" id="jump" hidden><button id="jup" aria-label="Наверх, к тренду">↑</button><button id="jdn" aria-label="Вниз, во двор">↓</button></div>
   <div class="dock" id="dock"><button class="go" id="take">Зажечь своё окно</button></div>
   <section class="view" id="view" hidden>
     <div class="vbar"><span id="vtag"></span><button id="vx" aria-label="Закрыть">✕</button></div>
@@ -155,7 +165,8 @@ const $=id=>document.getElementById(id);
 const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
 const inTg=!!(tg&&tg.initData);
 const BOT='StaryDomBot',SITE='https://vaalaknisha-glitch.github.io/';
-const MINSLOTS=32,P_WIN=100,P_UP=50,P_TOP=300;
+const MINSLOTS=32,P_WIN=99,P_UP=49,P_TOP=299;
+if(inTg)document.getElementById('app').classList.add('in-tg');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // ---- starter memories: free-licence photos from Wikimedia Commons ----
@@ -178,9 +189,15 @@ const BASE=[
  ['elka','Ёлка стояла до февраля. Игрушки ещё мамины, стеклянные, каждую разворачивали из газеты.','Аня',131,'Liilia Moroz','CC BY-SA 4.0'],
  ['dacha','Дача. Дед просил собирать клубнику в ведро, а мы ели прямо с грядки.','Аня',45,'Sergey Kutuzov','CC BY 3.0'],
  ['snow','Январь, каникулы. Снега по колено, во дворе никого, и впереди ещё неделя свободы.','Женя',66,'Messir','CC BY 4.0'],
- ['garages','Гаражи за домом. Прыгали с крыши на крышу, сторож гонял нас каждый вечер.','Лёха',58,'Vasily Astanin','CC BY-SA 4.0']
+ ['garages','Гаражи за домом. Прыгали с крыши на крышу, сторож гонял нас каждый вечер.','Лёха',58,'Vasily Astanin','CC BY-SA 4.0'],
+ ['night','Возвращаешься поздно, а на кухне горит свет: мама не спит, ждёт.','Ира',109,'Gennady Grachev','CC BY 2.0'],
+ ['slush','Маршрутка в слякоть. Окна запотели, играет шансон, и ты рисуешь пальцем на стекле.','Паша',52,'Svetlov Artem','CC0'],
+ ['path','Дорожка через двор к школе. Знал на ней каждую трещину и каждую лужу.','Юля',70,'P.Fisxo','CC BY-SA 4.0'],
+ ['lada2','Сосед дядя Коля каждую субботу лежал под своей «семёркой». Она так и не поехала.','Гена',81,'Gruzin 977','CC BY-SA 4.0'],
+ ['play','Площадка во дворе. Горка обжигала летом, а зимой к ней примерзал язык.','Стас',64,'P.Fisxo','CC BY-SA 4.0']
 ].map(a=>({k:a[0],img:'img/'+a[0]+'.jpg',t:a[1],n:a[2],l:a[3],by:a[4],lic:a[5]}));
-const SLOTS=[2,3,5,8,9,11,12,14,15,17,18,20,22,23,25,26,28,30,31];
+const SLOTS=[2,3,5,8,9,11,12,14,15,17,18,20,22,23,25,26,28,30,31,33,34,36,37,39];
+const FILES={"console":"Dendy Junior with cart and joypads.jpg","nokia":"Nokia 3310 phone.jpg","bbq":"Schaschlik aus Schweinenacken auf dem Mangal-Grill.JPEG","beach":"Центральный пляж курорта Анапа.jpg","club":"Dashing 90s in Russia 11.jpg","tetris":"Тетрис.jpg","kiosk":"Kiosk at Pushkinskaya Street in Saint Petersburg.jpg","olivier":"Ensalada rusa argentina.JPG","bus":"GAZel-Marshrutka of Piteravto in Tosno.jpg","dacha":"Dacha - panoramio.jpg","class":"34 кабинет.jpg","tapes":"2023 Kaseta magnetofonowa i minikaseta (1).jpg","train":"Platzkart (Unsplash).jpg","yard":"Двор 535-й школы.jpg","carpet":"Бухара, тим Абдулла-хана, ковёр.jpg","elka":"Новогодняя ёлка 2015 год.jpg","lada":"Lada 2107 aka Lada Riva October 1995 1452cc.jpg","snow":"Буда-двор.jpg","garages":"VAZ-2107 in Tsaghkadzor.jpg","slush":"Moscow marshrutka ах985 77 2007-03-¹.jpg","path":"Suvorov Street (Korolyov) 003.jpg","lada2":"Vaz 2107.jpg","night":"Moscow, Ogorodny Proezd near Ulitsa Milashenkova monorail station (25983213741).jpg","play":"Cooperative street 12 14 (Korolyov) 002.jpg"};
 const TALK=[['Лёха','жиза'],['Марина','у нас так же было'],['Тимур','эх, верните мне мой 2007'],['Оля','ааа, я это помню!'],['Саня','классика'],['Катя','аж запах вспомнила'],['Дима','лучшее время'],['Вадик','плюсую'],['Света','до слёз'],['Рома','у меня такой же был']];
 const rnd=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
 const p2=n=>String(n).padStart(2,'0');
@@ -188,7 +205,7 @@ const stampOf=id=>`${p2(1+Math.floor(rnd(id*3)*28))}.${p2(1+Math.floor(rnd(id*5)
 const now0=Date.now();
 const wins={};
 BASE.forEach((b,i)=>{const id=SLOTS[i];wins[id]={...b,id,st:stampOf(id),at:now0-(4+Math.floor(rnd(id+9)*50))*60e3,
-  c:[0,1,2].slice(0,1+Math.floor(rnd(id+3)*3)).map(j=>{const t=TALK[Math.floor(rnd(id*7+j)*TALK.length)];return{n:t[0],t:t[1],at:now0-Math.floor(rnd(id+j)*40)*60e3}})}});
+  c:[0,1,2].slice(0,1+Math.floor(rnd(id+3)*3)).map(j=>{const t=TALK[(Math.floor(rnd(id*7)*TALK.length)+j*3)%TALK.length];return{n:t[0],t:t[1],at:now0-Math.floor(rnd(id+j)*40)*60e3}})}});
 const liked={};let myName='',freeDay='',sndOn=true,vol=12,seenIntro=false;
 try{const st=JSON.parse(localStorage.getItem('staryDom5')||'{}');Object.assign(liked,st.liked);myName=st.name||'';freeDay=st.usedFree?'1':'';if(st.snd===false)sndOn=false;if(typeof st.vol==='number')vol=st.vol;seenIntro=!!st.intro;(st.mine||[]).forEach(m=>{wins[m.id]=m})}catch(e){}
 const save=()=>{try{localStorage.setItem('staryDom5',JSON.stringify({liked,name:myName,usedFree:!!freeDay,snd:sndOn,vol,intro:seenIntro,mine:Object.values(wins).filter(w=>w.mine&&(w.img||'').length<350000)}))}catch(e){}};
@@ -313,7 +330,7 @@ function draw(){
  for(let s=0;s<cols/4;s++){const cx=hx+pw*(s*4+1.3);door(s,cx,by,gy,base,pw,k);L.cats.push({x:cx+pw*.3,y:gy-base*.7-18.5*k});
   // basement vent, wall writing
   g.fillStyle='#0b0c10';g.fillRect(hx+pw*(s*4+.2),gy-13*k,16*k,8*k);g.fillStyle='#2a2c34';for(let i=1;i<4;i++)g.fillRect(hx+pw*(s*4+.2)+i*4*k,gy-13*k,1,8*k);
-  g.save();g.translate(hx+pw*(s*4+2.62),gy-base*.55);g.rotate(-.05);g.font=`italic 700 ${Math.max(11,pw*.16)}px Arial`;g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='rgba(176,62,50,.8)';g.fillText(s%2?'ПЕРЕМЕН!':'ЦОЙ ЖИВ',0,0);
+  g.save();g.translate(hx+pw*(s*4+2.62),gy-base*.72);g.rotate(-.05);g.font=`italic 700 ${Math.max(11,pw*.16)}px Arial`;g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle='rgba(176,62,50,.8)';g.fillText(s%2?'ПЕРЕМЕН!':'ЦОЙ ЖИВ',0,0);
   g.font=`${Math.max(8,pw*.085)}px Arial`;g.fillStyle='rgba(225,225,215,.45)';g.fillText(s%2?'Здесь был Вася':'Маша + Серёжа = ♥',pw*.02,pw*.12);g.restore();
   // bench with snow on the back rail, urn
   const bx=hx+pw*(s*4+2.66),bw=pw*.92,sy=gy-12*k;L.benches.push({x:bx,w:bw,y:sy});g.fillStyle='#0c0d12';g.fillRect(bx+3*k,sy+3*k,3*k,9*k);g.fillRect(bx+bw-6*k,sy+3*k,3*k,9*k);g.fillRect(bx+2*k,sy-12*k,2.5*k,13*k);g.fillRect(bx+bw-4.5*k,sy-12*k,2.5*k,13*k);
@@ -323,8 +340,10 @@ function draw(){
  gr=g.createLinearGradient(0,gy,0,H);gr.addColorStop(0,'#1d1f28');gr.addColorStop(1,'#0c0d13');g.fillStyle=gr;g.fillRect(0,gy,W,grd);tex(0,gy,W,grd,.2);
  g.fillStyle='rgba(225,232,245,.5)';g.fillRect(0,gy,W,2.5);for(let i=0;i<W/40;i++){const sx=rnd(i*13)*W,sw=20+rnd(i)*50;g.fillStyle='rgba(215,224,240,.16)';g.beginPath();g.ellipse(sx,gy+6+rnd(i*5)*(grd-10),sw,3+rnd(i)*4,0,0,7);g.fill()}
  for(let s=0;s<cols/4;s++){const cx=hx+pw*(s*4+1.3);g.save();g.translate(0,gy+22*k);g.scale(1,.3);glow(g,cx,0,pw*.95,'rgba(255,170,80,.26)');g.restore();
-  // hopscotch in chalk
-  const hx0=hx+pw*(s*4+2.1),hy0=gy+Math.min(grd*.45,30*k),q=9*k;g.strokeStyle='rgba(230,230,220,.42)';g.lineWidth=1;for(let i=0;i<5;i++)g.strokeRect(hx0+i*q*1.25,hy0-(i%2?q*.25:0),q*1.25,q*.6);g.fillStyle='rgba(230,230,220,.42)';g.font=`${q*.5}px Arial`;g.textAlign='center';g.textBaseline='middle';for(let i=0;i<5;i++)g.fillText(String(i+1),hx0+i*q*1.25+q*.62,hy0+q*.3-(i%2?q*.25:0))}
+  // hopscotch in chalk, lying on the asphalt
+  const q=17*k;g.save();g.translate(hx+pw*(s*4+1.7),gy+Math.min(grd*.62,44*k));g.transform(1,0,-.45,.5,0,0);g.strokeStyle='rgba(238,236,226,.62)';g.fillStyle='rgba(238,236,226,.62)';g.lineWidth=2;g.lineJoin='round';g.font=`${q*.62}px Arial`;g.textAlign='center';g.textBaseline='middle';
+  [[0,-.5,1],[1,-.5,2],[2,-.5,3],[3,-1,4],[3,0,5],[4,-.5,6],[5,-1,7],[5,0,8],[6,-.5,9]].forEach(([cx,cy,n])=>{g.strokeRect(cx*q,cy*q,q,q);g.fillText(String(n),cx*q+q/2,cy*q+q/2)});
+  g.beginPath();g.arc(7*q,0,q*.9,-Math.PI/2,Math.PI/2);g.stroke();g.font=`${q*.4}px Arial`;g.fillText('ДОМ',7.42*q,0);g.restore()}
  if(wide&&hx>pw*1.5){ // a parked sedan and a carpet-beating rack in the wide yard
   const cx0=hx-pw*1.45,cy0=gy+grd*.12,cw=pw*1.25,chh=pw*.36;g.fillStyle='#0a0b10';g.beginPath();g.ellipse(cx0+cw*.5,cy0+chh+3*k,cw*.52,5*k,0,0,7);g.fill();
   g.fillStyle='#6b6f6a';rr(g,cx0,cy0+chh*.42,cw,chh*.5,4*k);g.fillStyle='#5d615c';g.beginPath();g.moveTo(cx0+cw*.2,cy0+chh*.44);g.lineTo(cx0+cw*.3,cy0);g.lineTo(cx0+cw*.72,cy0);g.lineTo(cx0+cw*.84,cy0+chh*.44);g.fill();
@@ -335,20 +354,28 @@ function draw(){
  // lamp post and bare trees
  const lx=wide?hx+hw+Math.min(hx*.3,pw*.4):W-Math.max(6,hx*.5);g.fillStyle='#07080c';g.fillRect(lx,gy-fh*2.6,2.5*Math.max(1,k),fh*2.6+10);g.fillRect(lx-18*k,gy-fh*2.6,20*k,2);g.fillStyle='#ffd9a0';g.fillRect(lx-20*k,gy-fh*2.6+2,8*k,3*k);glow(g,lx-16*k,gy-fh*2.3,fh*2.2,'rgba(255,165,70,.4)');
  g.strokeStyle='#06070b';g.lineCap='round';tree(wide?hx-pw*.35:Math.max(5,hx*.5),gy+8,fh*.95,-Math.PI/2-.04,Math.max(3,pw*.06),0,7);if(wide)tree(hx+hw*.5,gy+8,fh*.8,-Math.PI/2+.06,Math.max(3,pw*.05),0,23);
- g.lineCap='butt';sizeLive();paintLive(performance.now());
+ g.lineCap='butt';$('jump').hidden=H<=VH+40;sizeLive();paintLive(performance.now());
 }
 
 // ---- the living layer: snow, the rooftop sign, grannies on the bench, a cat ----
 let flakes=[];
 function sizeLive(){const d=Math.min(2,window.devicePixelRatio||1);lv.width=Math.round(L.W*d);lv.height=Math.round(L.H*d);a.setTransform(d,0,0,d,0,0);const n=Math.round(L.W*L.H/9000);if(flakes.length!==n)flakes=Array.from({length:n},(_,i)=>({x:rnd(i*3),y:rnd(i*7),s:.8+rnd(i)*1.8,v:.0012+rnd(i*11)*.002,p:rnd(i*5)*7}))}
 const SAY=['Шапку надень!','Раньше лучше было','А Люська-то с пятого…','Ты чей будешь?','Наркоманы какие-то','Здороваться надо!'];
-function granny(x,y,k,coat,scarf,bob,face){
- a.fillStyle='#2a2623';a.fillRect(x-6*k,y+2*k,5*k,9*k);a.fillRect(x+1*k,y+2*k,5*k,9*k);a.fillStyle='#5a554d';rr(a,x-7.5*k,y+7.5*k,7*k,4.5*k,2*k);rr(a,x+.5*k,y+7.5*k,7*k,4.5*k,2*k);
- a.fillStyle=coat;rr(a,x-10.5*k,y-17*k,21*k,21*k,7*k);a.fillStyle='rgba(0,0,0,.28)';a.fillRect(x-.5*k,y-13*k,1*k,16*k);
- const hy=y-23*k+bob;a.fillStyle=scarf;a.beginPath();a.arc(x,hy,7.6*k,0,7);a.fill();a.beginPath();a.moveTo(x-7.4*k,hy+2*k);a.lineTo(x+7.4*k,hy+2*k);a.lineTo(x,hy+11.5*k);a.fill();
- a.fillStyle='rgba(255,255,255,.55)';[[-4,-4],[3,-5],[5,1],[-5,2]].forEach(([dx,dy])=>a.fillRect(x+dx*k,hy+dy*k,1.2*k,1.2*k));
- a.fillStyle='#d6b396';a.beginPath();a.ellipse(x+face*1.6*k,hy+1.2*k,4.1*k,4.7*k,0,0,7);a.fill();a.fillStyle='#3a2a22';a.fillRect(x+face*3*k-.6*k,hy+.5*k,1.2*k,1.2*k);
- a.fillStyle='#d6b396';rr(a,x-3*k,y-5*k,6*k,3.2*k,1.5*k);
+function granny(x,y,k,coat,scarf,bob,face,specs){
+ a.fillStyle='#3a342e';a.fillRect(x-6*k,y+1*k,5*k,7*k);a.fillRect(x+1*k,y+1*k,5*k,7*k);a.fillStyle='#6a655c';rr(a,x-7.5*k,y+6.5*k,7.5*k,5.5*k,2.2*k);rr(a,x+.5*k,y+6.5*k,7.5*k,5.5*k,2.2*k);
+ a.fillStyle=coat;rr(a,x-11*k,y-18*k,22*k,22*k,[8*k,8*k,4*k,4*k]);
+ a.fillStyle='rgba(0,0,0,.22)';a.fillRect(x-.6*k,y-12*k,1.2*k,15*k);a.fillStyle='rgba(255,255,255,.4)';[-9,-5,-1].forEach(d=>{a.beginPath();a.arc(x+2.2*k,y+d*k,.9*k,0,7);a.fill()});
+ rr(a,x-12.5*k,y-13*k,6*k,13*k,3*k);a.fillStyle=coat;rr(a,x-12.5*k,y-13*k,6*k,13*k,3*k);rr(a,x+6.5*k,y-13*k,6*k,13*k,3*k);a.fillStyle='rgba(0,0,0,.18)';a.fillRect(x-7*k,y-12*k,.8*k,11*k);a.fillRect(x+6.3*k,y-12*k,.8*k,11*k);
+ a.fillStyle='#e3bfa3';a.beginPath();a.arc(x-8*k,y-1*k,2.4*k,0,7);a.fill();a.beginPath();a.arc(x+8*k,y-1*k,2.4*k,0,7);a.fill();
+ const hy=y-25*k+bob,fx=x+face*1.2*k;
+ a.fillStyle=scarf;a.beginPath();a.arc(x,hy,8.4*k,0,7);a.fill();a.beginPath();a.moveTo(x-8*k,hy+2*k);a.lineTo(x+8*k,hy+2*k);a.lineTo(x+face*k,hy+13*k);a.fill();
+ a.fillStyle='rgba(255,255,255,.6)';[[-5,-5],[0,-7],[5,-5],[-7,0],[7,0],[-3,8],[3,8]].forEach(([dx,dy])=>{a.beginPath();a.arc(x+dx*k,hy+dy*k,.75*k,0,7);a.fill()});
+ a.fillStyle='#e8c7ad';a.beginPath();a.ellipse(fx,hy+1.2*k,5.2*k,5.6*k,0,0,7);a.fill();
+ a.fillStyle='#bdb8ae';a.beginPath();a.ellipse(fx,hy-3.2*k,4.3*k,1.7*k,0,Math.PI,0);a.fill();
+ a.fillStyle='rgba(214,110,100,.45)';[-3,3].forEach(d=>{a.beginPath();a.arc(fx+d*k,hy+2.7*k,1.4*k,0,7);a.fill()});
+ a.fillStyle='#2a211c';[-2,2].forEach(d=>{a.beginPath();a.arc(fx+d*k,hy+.4*k,.75*k,0,7);a.fill()});
+ a.strokeStyle='#8a5a48';a.lineWidth=.8*k;a.lineCap='round';a.beginPath();a.arc(fx,hy+2.4*k,1.9*k,.2*Math.PI,.8*Math.PI);a.stroke();
+ if(specs){a.strokeStyle='#33302c';a.lineWidth=.6*k;[-2,2].forEach(d=>{a.beginPath();a.arc(fx+d*k,hy+.4*k,1.7*k,0,7);a.stroke()});a.beginPath();a.moveTo(fx-.3*k,hy+.4*k);a.lineTo(fx+.3*k,hy+.4*k);a.stroke()}
 }
 function paintLive(t){
  if(!L.W||!L.sign)return;const {W,H,gy,k,sky}=L;a.clearRect(0,0,W,H);
@@ -359,10 +386,10 @@ function paintLive(t){
  // chimney smoke
  for(let i=0;i<5;i++){const p=((t/9000)+i/5)%1;a.fillStyle=`rgba(70,76,96,${.28*(1-p)})`;a.beginPath();a.arc(L.chx+3-p*46,sky*.2-p*sky*.22,6+p*16,0,7);a.fill()}
  // grannies talk, heads nodding in turn
- const ph=t/1000;L.benches.forEach((b,i)=>{const y=b.y,x1=b.x+b.w*.3,x2=b.x+b.w*.68,b1=calm?0:Math.sin(ph*1.7+i)*.9*k,b2=calm?0:Math.sin(ph*1.3+2+i)*.9*k;
-  granny(x1,y,k,'#5a3038','#a83a3a',b1,1);granny(x2,y,k,'#3c4a5c','#3f7a6a',b2,-1);
-  a.fillStyle='#2a2623';rr(a,x2+9*k,y-6*k,7*k,9*k,2*k);a.strokeStyle='#2a2623';a.lineWidth=1;a.beginPath();a.arc(x2+12.5*k,y-6*k,3*k,Math.PI,0);a.stroke();
-  const cyc=Math.floor(ph/9),on=!calm&&ph%9<3.6&&cyc%L.benches.length===i;if(on){const say=SAY[(cyc+i*2)%SAY.length],fsz=Math.max(10,9*k);a.font=`${fsz}px Tahoma,Arial`;a.textAlign='center';a.textBaseline='middle';const who=cyc%2?x2:x1,tw=a.measureText(say).width+12,bx=Math.min(W-tw/2-4,Math.max(tw/2+4,who)),byy=y-38*k;
+ const ph=t/1000;L.benches.forEach((b,i)=>{const y=b.y,x1=b.x+b.w*.27,x2=b.x+b.w*.72,b1=calm?0:Math.sin(ph*1.7+i)*.9*k,b2=calm?0:Math.sin(ph*1.3+2+i)*.9*k;
+  const G=1.3*k,gy2=y-3.6*k;granny(x1,gy2,G,'#6a3540','#b8403f',b1,1,0);granny(x2,gy2,G,'#3f4f63','#3f8a74',b2,-1,1);
+  a.fillStyle='#d9d2bd';a.beginPath();a.moveTo(x1+7*k,y-9*k);a.lineTo(x1+14*k,y-9*k);a.lineTo(x1+10.5*k,y-1*k);a.fill();a.fillStyle='#2a2623';for(let j=0;j<4;j++)a.fillRect(x1+8.5*k+j*1.3*k,y-10*k,.9*k,1.2*k);
+  const cyc=Math.floor(ph/9),on=!calm&&ph%9<3.6&&cyc%L.benches.length===i;if(on){const say=SAY[(cyc+i*2)%SAY.length],fsz=Math.max(10,9*k);a.font=`${fsz}px Tahoma,Arial`;a.textAlign='center';a.textBaseline='middle';const who=cyc%2?x2:x1,tw=a.measureText(say).width+12,bx=Math.min(W-tw/2-4,Math.max(tw/2+4,who)),byy=y-52*k;
    a.fillStyle='rgba(232,228,216,.95)';rr(a,bx-tw/2,byy-fsz*.9,tw,fsz*1.8,5);a.beginPath();a.moveTo(who-3,byy+fsz*.85);a.lineTo(who+3,byy+fsz*.85);a.lineTo(who,byy+fsz*.85+5);a.fill();a.fillStyle='#1a1a1a';a.fillText(say,bx,byy)}});
  // cat on the porch roof
  L.cats.forEach((c,i)=>{if(i%2)return;const sw=calm?0:Math.sin(ph*1.1)*3*k;a.fillStyle='#08090d';a.beginPath();a.ellipse(c.x,c.y-4*k,7*k,4.5*k,0,0,7);a.fill();a.beginPath();a.arc(c.x+6.5*k,c.y-8*k,3.6*k,0,7);a.fill();a.beginPath();a.moveTo(c.x+3.6*k,c.y-10*k);a.lineTo(c.x+4.6*k,c.y-14*k);a.lineTo(c.x+6.4*k,c.y-11*k);a.lineTo(c.x+8.4*k,c.y-14*k);a.lineTo(c.x+9.6*k,c.y-10*k);a.fill();
@@ -390,30 +417,29 @@ function showMemory(id,dir,justLiked){
  const name=w.u?`<a href="https://t.me/${esc(w.u)}" data-tg="${esc(w.u)}">${esc(w.n)}</a>`:esc(w.n);
  vw.innerHTML=`<article class="post ${dir?(dir>0?'out-r':'out-l'):''}">
   <div class="ph"><img src="${w.img}" alt="" draggable="false"><button class="nav l" id="pv" aria-label="Предыдущее окно">${CHEV(-1)}</button><button class="nav r" id="nx" aria-label="Следующее окно">${CHEV(1)}</button>
-   ${w.by?`<a class="credit" href="https://commons.wikimedia.org/wiki/Special:Search?search=${encodeURIComponent(w.by)}" target="_blank" rel="noopener">Фото: ${esc(w.by)}, ${esc(w.lic)}</a>`:''}<span class="stamp">${w.st||''}</span></div>
+   <span class="stamp">${w.st||''}</span></div>
   <div class="pad"><div class="who">${ava(w.n)}<div><b>${name}</b><div class="when">${clock(w.at)}</div></div></div>
    <p class="txt">${esc(w.t)}</p>
-   <p class="burn">${place(w)}</p>
    ${w.mine?`<div class="more"><button id="x1">Этажом выше · ${P_UP} ₽</button><button id="x24">В тренд · ${P_TOP} ₽</button></div>`:''}
    <div class="act"><button id="share">Поделиться</button><button class="rep" id="rep">Пожаловаться</button><button class="like" id="like" aria-pressed="${on}">Помню <svg viewBox="0 0 16 14"><path d="M8 13.5 1.6 7.3a3.7 3.7 0 0 1 5.2-5.2L8 3.3l1.2-1.2a3.7 3.7 0 0 1 5.2 5.2z"/></svg> <span>${w.l+(on?1:0)}</span>${justLiked?'<i class="plus">выше ↑</i>':''}</button></div><div id="repBox"></div></div>
-  <div class="cms"><div id="cl">${w.c.map(c=>`<div class="cm">${ava(c.n,1)}<p><b>${esc(c.n)}</b> ${esc(c.t)}<span class="when">${clock(c.at)}</span></p></div>`).join('')}</div>
+  <div class="cms"><div id="cl">${w.c.map(c=>`<div class="cm">${ava(c.n,1)}<p><b>${c.u?`<a href="https://t.me/${esc(c.u)}" data-tg="${esc(c.u)}">${esc(c.n)}</a>`:esc(c.n)}</b> ${esc(c.t)}<span class="when">${clock(c.at)}</span></p></div>`).join('')}</div>
    <form class="cform" id="cf"><input id="ci" maxlength="140" autocomplete="off" placeholder="Комментировать…" aria-label="Комментарий"><button class="vk">Отправить</button></form></div></article>`;
  if(!justLiked)vw.scrollTop=0;requestAnimationFrame(()=>{const p=vw.querySelector('.post');p&&p.classList.remove('out-l','out-r')});
  $('pv').onclick=()=>step(-1);$('nx').onclick=()=>step(1);
  $('like').onclick=()=>{liked[id]=!liked[id];save();hap();const sc=vw.scrollTop;showMemory(id,0,liked[id]);vw.scrollTop=sc};
  $('share').onclick=()=>share(id);
- const tl=vw.querySelector('[data-tg]');if(tl&&inTg)tl.onclick=e=>{e.preventDefault();try{tg.openTelegramLink('https://t.me/'+tl.dataset.tg)}catch(_){}};
+ if(inTg)vw.querySelectorAll('[data-tg]').forEach(tl=>tl.onclick=e=>{e.preventDefault();try{tg.openTelegramLink('https://t.me/'+tl.dataset.tg)}catch(_){}});
  if(w.mine){$('x1').onclick=()=>boost(id,0);$('x24').onclick=()=>boost(id,1)}
  $('rep').onclick=()=>{$('repBox').innerHTML=`<div class="reasons">${['Политика или война','Мат и оскорбления','Чужие личные данные','Реклама','Другое'].map(r=>`<button type="button">${r}</button>`).join('')}</div>`;$('repBox').onclick=e=>{if(e.target.closest('button')){$('repBox').innerHTML='';toast('Жалоба принята (в макете никуда не уходит)')}}};
- $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;w.c.push({n:myName||'Гость',t,at:Date.now()});save();showMemory(id,0,false);vw.scrollTop=vw.scrollHeight};
+ $('cf').onsubmit=e=>{e.preventDefault();const t=$('ci').value.trim();if(!t)return;w.c.push({n:myName||'Гость',t,at:Date.now(),u:me&&me.username||''});save();showMemory(id,0,false);vw.scrollTop=vw.scrollHeight};
 }
 function boost(id,top){const w=wins[id],o=ranked(),r=o.indexOf(w),t=o[top?0:Math.max(0,r-L.cols)];if(t===w){toast('Это окно уже на самом верху');return}w.b=(w.b||0)+score(t)-score(w)+1;save();hap(1);showMemory(id);scr.scrollTop=0;toast(`Окно поднялось. В макете ${top?P_TOP:P_UP} ₽ не списаны`)}
 function share(id){const w=wins[id],text='Смотри, какое окно горит в «Старом доме»';
  // a page per starter photo carries the picture for the link preview; own uploads fall back to the bot link
- const url=w.k?`${SITE}w/${w.k}.html`:`https://t.me/${BOT}?startapp=w${id}`;
+ const url=w.k?`${SITE}o/${w.k}.html`:`https://t.me/${BOT}?startapp=w${id}`;
  if(inTg){try{tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);return}catch(e){}}
  const ok=()=>toast('Ссылка на окно скопирована');try{navigator.clipboard.writeText(url).then(ok,()=>toast(url))}catch(e){toast(url)}}
-{let sx=0,sy=0,act=false;vw.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;act=mode==='mem'&&!e.target.closest('input,button,a')});
+{let sx=0,sy=0,act=false;vw.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;act=mode==='mem'&&!!e.target.closest('.ph')&&!e.target.closest('button,a')});
  vw.addEventListener('pointerup',e=>{if(!act)return;act=false;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.6)step(dx<0?1:-1)});
  addEventListener('keydown',e=>{if(view.hidden)return;if(e.key==='Escape')closeView();if(mode==='mem'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}})}
 
@@ -445,38 +471,52 @@ function showForm(){
   wins[id]={id,k:draft.pick,img:draft.img,t,n:myName,u:me&&me.username||'',l:0,by:draft.by||'',lic:draft.lic||'',st:`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}`,at:id,c:[],mine:true};draft=null;save();hap(1);showMemory(id);scr.scrollTop=scr.scrollHeight;toast('Окно ваше навсегда')};
 }
 
-// ---- quiet post-punk, synthesised on the spot; three pieces take turns ----
+// ---- slow, soft post-punk, synthesised on the spot; five pieces that cross-fade ----
 const N=(n,o)=>440*Math.pow(2,(n-9)/12+(o-4));
 const TRACKS=[
- {bpm:104,ch:[[9,[9,0,4]],[5,[5,9,0]],[0,[0,4,7]],[7,[7,11,2]]],arp:[0,1,2,1,0,2,1,2]},
- {bpm:96,ch:[[4,[4,7,11]],[0,[0,4,7]],[7,[7,11,2]],[2,[2,6,9]]],arp:[0,2,1,2,0,1,2,1]},
- {bpm:110,ch:[[2,[2,5,9]],[10,[10,2,5]],[5,[5,9,0]],[0,[0,4,7]]],arp:[2,1,0,1,2,0,1,0]}
+ {name:'Двор',bpm:72,ch:[[9,[9,0,4]],[5,[5,9,0]],[0,[0,4,7]],[7,[7,11,2]]],arp:[0,2,1,2,0,1,2,-1]},
+ {name:'Плацкарт',bpm:66,ch:[[4,[4,7,11]],[0,[0,4,7]],[7,[7,11,2]],[2,[2,6,9]]],arp:[0,-1,2,1,0,2,-1,1]},
+ {name:'Каникулы',bpm:76,ch:[[2,[2,5,9]],[10,[10,2,5]],[5,[5,9,0]],[0,[0,4,7]]],arp:[2,1,0,-1,1,2,0,-1]},
+ {name:'Ларёк у остановки',bpm:70,ch:[[9,[9,0,4]],[7,[7,11,2]],[5,[5,9,0]],[4,[4,8,11]]],arp:[0,1,-1,2,1,-1,0,2]},
+ {name:'Последний звонок',bpm:64,ch:[[0,[0,4,7]],[9,[9,0,4]],[5,[5,9,0]],[7,[7,11,2]]],arp:[0,2,-1,1,2,-1,0,-1]}
 ];
-let ac=null,master=null,bassF=null,gtr=null,pad=null,playing=false,stepN=0,nextT=0,timer=0,trk=Math.floor(Math.random()*3),unlocked=false;
-function tone(f,t,d,type,v,dest,det,atk){const o=ac.createOscillator(),e=ac.createGain();o.type=type;o.frequency.value=f;if(det)o.detune.value=det;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+(atk||.012));e.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(e).connect(dest);o.start(t);o.stop(t+d+.05)}
-function hit(t,d,v,type,fq){const b=ac.createBufferSource(),buf=ac.createBuffer(1,Math.ceil(ac.sampleRate*d),ac.sampleRate),ch=buf.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;b.buffer=buf;const f=ac.createBiquadFilter();f.type=type;f.frequency.value=fq;const e=ac.createGain();e.gain.setValueAtTime(v,t);e.gain.exponentialRampToValueAtTime(.001,t+d);b.connect(f).connect(e).connect(master);b.start(t)}
-function sched(){const T=TRACKS[trk],sp=60/T.bpm/4;while(nextT<ac.currentTime+.2){const s=stepN%64,bar=Math.floor(s/16),q=s%16,t=nextT,[root,tri]=T.ch[bar];
-  if(q===0||q===8){const o=ac.createOscillator(),e=ac.createGain();o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(44,t+.12);e.gain.setValueAtTime(.5,t);e.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(e).connect(master);o.start(t);o.stop(t+.26)}
-  if(q===4||q===12)hit(t,.12,.13,'bandpass',1700);
-  if(q%4===2)hit(t,.03,.03,'highpass',8000);
-  if(q%2===0)tone(N(root,root>6?1:2),t,sp*1.9,'triangle',.3,bassF);
-  if(q%2===0){const n=N(tri[T.arp[q/2]],4);tone(n,t,sp*5,'triangle',.07,gtr,-6,.02);tone(n,t,sp*5,'sine',.06,gtr,7,.02)}
-  if(q===0)tri.forEach(n=>tone(N(n,3),t,sp*16,'sine',.035,pad,0,.6));
-  nextT+=sp;stepN++;if(stepN>=64*5){stepN=0;trk=(trk+1)%TRACKS.length;nextT+=sp*8}}}
+let ac=null,master=null,fade=null,bassF=null,gtr=null,pad=null,playing=false,stepN=0,nextT=0,timer=0,trk=Math.floor(Math.random()*TRACKS.length),unlocked=false,swapping=false;
+const bc=window.BroadcastChannel?new BroadcastChannel('starydom-music'):null;if(bc)bc.onmessage=()=>{if(playing)music(false)};
+function tone(f,t,d,type,v,dest,det,atk){const o=ac.createOscillator(),e=ac.createGain();o.type=type;o.frequency.value=f;if(det)o.detune.value=det;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+(atk||.02));e.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(e).connect(dest);o.start(t);o.stop(t+d+.05)}
+function hit(t,d,v,fq){const b=ac.createBufferSource(),buf=ac.createBuffer(1,Math.ceil(ac.sampleRate*d),ac.sampleRate),ch=buf.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;b.buffer=buf;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=fq;const e=ac.createGain();e.gain.setValueAtTime(v,t);e.gain.exponentialRampToValueAtTime(.001,t+d);b.connect(f).connect(e).connect(fade);b.start(t)}
+function sched(){const T=TRACKS[trk],sp=60/T.bpm/2;while(nextT<ac.currentTime+.25){const s=stepN%32,bar=Math.floor(s/8),q=s%8,t=nextT,[root,tri]=T.ch[bar],lap=Math.floor(stepN/32);
+  if(q===0||q===4){const o=ac.createOscillator(),e=ac.createGain();o.frequency.setValueAtTime(80,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);e.gain.setValueAtTime(.26,t);e.gain.exponentialRampToValueAtTime(.001,t+.26);o.connect(e).connect(fade);o.start(t);o.stop(t+.3)}
+  if(q===2||q===6)hit(t,.1,.045,1300);
+  if(q===0||q===4||(q===6&&bar%2))tone(N(q===6?tri[2]:root,(q===6?tri[2]:root)>6?1:2),t,sp*3.4,'triangle',.26,bassF,0,.03);
+  const ai=T.arp[(q+(lap%2)*3)%8];if(ai>=0&&lap>0){const n=tri[ai],f=N(n,n<root?4:3);tone(f,t,sp*4.5,'triangle',.055,gtr,-5,.03);tone(f,t,sp*4.5,'sine',.05,gtr,6,.03)}
+  if(q===0)tri.forEach(n=>tone(N(n,3),t,sp*8.5,'sine',.04,pad,0,1.1));
+  nextT+=sp;stepN++;if(stepN>=32*5&&!swapping)swap((trk+1)%TRACKS.length,true)}}
+function swap(n,quiet){if(!ac||!playing){trk=n;stepN=0;return}swapping=true;fade.gain.setTargetAtTime(0,ac.currentTime,.4);
+ setTimeout(()=>{trk=n;stepN=0;nextT=ac.currentTime+.1;fade.gain.setTargetAtTime(1,ac.currentTime,.7);swapping=false},1500);if(!quiet)toast('♪ '+TRACKS[n].name)}
 const setVol=()=>{if(master)master.gain.setTargetAtTime(Math.pow(vol/100,1.4)*1.6,ac.currentTime,.05)};
 function music(on){
- if(on){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=0;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;master.connect(lp).connect(ac.destination);
-   bassF=ac.createBiquadFilter();bassF.type='lowpass';bassF.frequency.value=320;bassF.connect(master);pad=ac.createGain();pad.connect(master);
-   gtr=ac.createGain();const dl=ac.createDelay(1),fb=ac.createGain(),g2=ac.createBiquadFilter();dl.delayTime.value=.36;fb.gain.value=.42;g2.type='lowpass';g2.frequency.value=2200;gtr.connect(g2);g2.connect(master);g2.connect(dl);dl.connect(fb).connect(dl);dl.connect(master)}
-  ac.resume();setVol();nextT=ac.currentTime+.08;clearInterval(timer);timer=setInterval(sched,50);playing=true}
+ if(on){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=0;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1900;master.connect(lp).connect(ac.destination);fade=ac.createGain();fade.connect(master);
+   bassF=ac.createBiquadFilter();bassF.type='lowpass';bassF.frequency.value=260;bassF.connect(fade);pad=ac.createGain();pad.connect(fade);
+   gtr=ac.createGain();const dl=ac.createDelay(1.5),fb=ac.createGain(),g2=ac.createBiquadFilter();dl.delayTime.value=.52;fb.gain.value=.38;g2.type='lowpass';g2.frequency.value=1500;gtr.connect(g2);g2.connect(fade);g2.connect(dl);dl.connect(fb).connect(dl);dl.connect(fade)}
+  ac.resume();setVol();fade.gain.setValueAtTime(0,ac.currentTime);fade.gain.setTargetAtTime(1,ac.currentTime,.8);nextT=ac.currentTime+.08;clearInterval(timer);timer=setInterval(sched,60);playing=true;if(bc)bc.postMessage(1)}
  else{clearInterval(timer);playing=false;ac&&ac.suspend()}
  $('snd').setAttribute('aria-pressed',playing)}
 $('vol').value=vol;
 $('snd').onclick=()=>{unlocked=true;sndOn=!playing;music(sndOn);save()};
+$('nxt').onclick=()=>{unlocked=true;if(!playing){sndOn=true;music(true);save()}if(!swapping)swap((trk+1)%TRACKS.length)};
 $('vol').oninput=e=>{vol=+e.target.value;setVol();if(vol>0&&!playing){unlocked=true;sndOn=true;music(true)}save()};
 // browsers only allow sound after a tap, so the music starts on the first touch of the page
-['click','touchend','keydown'].forEach(ev=>addEventListener(ev,e=>{if(unlocked)return;unlocked=true;if(sndOn&&!(e.target.closest&&e.target.closest('#snd,#vol')))music(true)},true));
-document.addEventListener('visibilitychange',()=>{if(!playing)return;if(document.hidden){clearInterval(timer);ac.suspend()}else{ac.resume();nextT=ac.currentTime+.08;clearInterval(timer);timer=setInterval(sched,50)}});
+['click','touchend','keydown'].forEach(ev=>addEventListener(ev,e=>{if(unlocked)return;unlocked=true;if(sndOn&&!(e.target.closest&&e.target.closest('.ctl')))music(true)},true));
+document.addEventListener('visibilitychange',()=>{if(!playing)return;if(document.hidden){clearInterval(timer);ac.suspend()}else{ac.resume();nextT=ac.currentTime+.08;clearInterval(timer);timer=setInterval(sched,60)}});
+
+// ---- about the house, photo credits ----
+function showAbout(){mode='form';openView('О доме');
+ vw.innerHTML=`<article class="post"><div class="pad nf about"><h2>Старый дом</h2>
+  <p>Общий дом воспоминаний о том, как было раньше. В каждом окне чьё-то фото и пара строк.</p>
+  <p>Первое окно бесплатно и остаётся навсегда. Каждое следующее стоит ${P_WIN} ₽. «Помню» от других поднимает окно выше, верхний этаж со звёздочкой и есть тренд.</p>
+  <h3>Фотографии в стартовых окнах</h3><ul>${BASE.map(b=>`<li>${esc(b.by)}, ${esc(b.lic)}. Wikimedia Commons, «${esc(FILES[b.k]||b.k)}»</li>`).join('')}</ul></div></article>`;vw.scrollTop=0}
+$('about').onclick=showAbout;
+$('jup').onclick=()=>scr.scrollTo({top:0,behavior:'smooth'});$('jdn').onclick=()=>scr.scrollTo({top:scr.scrollHeight,behavior:'smooth'});
 
 // ---- Telegram shell ----
 $('take').onclick=()=>showForm();
